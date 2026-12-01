@@ -16,9 +16,12 @@ android {
     }
 
     buildTypes {
-        // The debug build is the one you'll sideload while iterating.
         release {
-            isMinifyEnabled = false
+            // Minify + resource shrinking to keep the APK small.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            // Sign the release with the debug key so it still installs via sideload.
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
