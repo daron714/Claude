@@ -9,17 +9,28 @@ This is a **real, buildable Android app**, not a mockup. No root required.
 
 ---
 
-## What it does (v1)
+## What it does
 
-- Serif clock + date header
-- A scrollable, alphabetical list of all your installed apps (tap to launch)
-- A dock of favorite apps (edit the list in code)
-- No ripple/animation (those ghost on e-ink), no shadows, one muted accent
+Two swipeable pages:
 
-## What it deliberately does NOT do yet
+**Page 1 — widget dashboard**
+- Serif clock + date, live battery
+- Continue Reading (opens your reader)
+- Recent-books shelf with an "All books" button → full library overlay
+- Weather, Device (battery/storage), Reading streak, Quick note, Up next
+- Lays out differently in portrait vs landscape (follows the device's real orientation)
 
-Search, folders, gestures, widgets, settings UI, reading-progress card. Those are
-v2 — live with v1 for a week first and let the real annoyances define the backlog.
+**Page 2 — apps**
+- Every installed app as a serif-initial tile, with live search (tap to launch)
+
+Swipe between pages (or Back returns to the dashboard). No ripple/animation
+(those ghost on e-ink), no shadows, one muted accent.
+
+## Placeholders to wire up later
+
+- **Books** are a hard-coded list in `Content.kt` — swap for a Books-folder scan.
+- **Weather / Up next / Quick note / streak** are static sample content.
+- **Clock and battery are real.** Edit `Content.readerPackages` for your reader apps.
 
 ---
 
