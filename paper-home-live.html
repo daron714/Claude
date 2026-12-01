@@ -53,23 +53,26 @@
     scrollbar-width:none}
   .pages::-webkit-scrollbar{display:none}
   .page{flex:0 0 100%;width:100%;height:100%;scroll-snap-align:start;
-    overflow-y:auto;scrollbar-width:none;
-    padding:clamp(14px,3.2vmin,26px) clamp(14px,3.2vmin,24px) 46px}
+    overflow:hidden;scrollbar-width:none;
+    padding:clamp(12px,2.6vmin,22px) clamp(14px,3.2vmin,24px) 30px}
   .page::-webkit-scrollbar{display:none}
+  .page.apps{display:flex;flex-direction:column}
 
   /* ---------- widgets ---------- */
-  .wgrid{display:grid;gap:clamp(9px,1.8vmin,14px)}
+  .wgrid{display:grid;gap:clamp(8px,1.6vmin,13px);height:100%}
   [data-orient="portrait"] .wgrid{
     grid-template-columns:1fr 1fr;
+    grid-template-rows:minmax(0,.85fr) minmax(0,1.1fr) minmax(0,1.15fr) minmax(0,1fr) minmax(0,.72fr) minmax(0,1fr);
     grid-template-areas:"clock clock" "read read" "shelf shelf" "weather battery" "streak streak" "note next";
   }
   [data-orient="landscape"] .wgrid{
     grid-template-columns:repeat(4,1fr);
+    grid-template-rows:minmax(0,1fr) minmax(0,1fr) minmax(0,.95fr) minmax(0,1fr);
     grid-template-areas:"read read clock clock" "read read weather battery" "shelf shelf shelf shelf" "streak streak note next";
   }
-  .tile{background:var(--card);border:1px solid var(--line);border-radius:16px;
-    padding:clamp(11px,2.1vmin,16px);display:flex;flex-direction:column;min-width:0;
-    cursor:default}
+  .tile{background:var(--card);border:1px solid var(--line);border-radius:15px;
+    padding:clamp(10px,1.9vmin,15px);display:flex;flex-direction:column;min-width:0;min-height:0;
+    overflow:hidden;cursor:default}
   .tile.tap{cursor:pointer}
   .tile.tap:active{border-color:var(--accent)}
   .k{color:var(--ink3);text-transform:uppercase;letter-spacing:1.6px;
@@ -78,7 +81,7 @@
     color:var(--ink)}
 
   .w-clock{grid-area:clock;flex-direction:row;align-items:center;justify-content:space-between}
-  .w-clock .time{font-family:"Newsreader",Georgia,serif;font-size:clamp(34px,8vmin,60px);line-height:.95}
+  .w-clock .time{font-family:"Newsreader",Georgia,serif;font-size:clamp(28px,6.6vmin,52px);line-height:.95}
   .w-clock .date{color:var(--ink3);font-size:12px;letter-spacing:1.4px;text-transform:uppercase;margin-top:4px}
   .w-clock .meta{text-align:right;color:var(--ink2);font-size:12px;line-height:1.6}
   .w-clock .meta b{color:var(--ink);font-weight:600}
@@ -119,11 +122,13 @@
   .alllink{background:none;border:none;font-family:inherit;color:var(--accent);
     font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:3px;padding:0}
   .alllink svg{width:13px;height:13px}
-  .shelf{display:flex;gap:clamp(8px,1.8vmin,12px);margin-top:11px}
-  .bk{flex:1;min-width:0;background:none;border:none;padding:0;cursor:pointer;
+  .shelf{display:flex;gap:clamp(8px,1.8vmin,12px);margin-top:9px;justify-content:space-between;min-height:0}
+  .bk{flex:0 0 auto;min-width:0;background:none;border:none;padding:0;cursor:pointer;
     display:flex;flex-direction:column;gap:5px}
-  .bkc{aspect-ratio:3/4;border:1px solid var(--line);border-radius:5px;overflow:hidden;position:relative;
+  .lib-grid .bk{flex:1;width:100%}
+  .bkc{aspect-ratio:3/4;width:100%;border:1px solid var(--line);border-radius:5px;overflow:hidden;position:relative;
     background:linear-gradient(160deg,#fbfaf6,#e9e3d5)}
+  .shelf .bkc{width:auto;height:clamp(50px,7.6vmin,78px)}
   .bkc::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent)}
   .bk:active .bkc{border-color:var(--accent)}
   .bkc.mini::after{content:"";position:absolute;left:11px;right:7px;bottom:9px;height:2px;
@@ -157,14 +162,15 @@
   .search input{border:none;outline:none;background:none;flex:1;color:var(--ink);
     font-size:15px;font-family:inherit}
   .search input::placeholder{color:var(--ink3)}
-  .appgrid{display:grid;gap:clamp(10px,2.4vmin,18px) clamp(8px,2vmin,12px)}
+  .appgrid{display:grid;gap:clamp(8px,2vmin,16px) clamp(8px,2vmin,12px);
+    flex:1;align-content:space-between;overflow:hidden}
   [data-orient="portrait"] .appgrid{grid-template-columns:repeat(4,1fr)}
   [data-orient="landscape"] .appgrid{grid-template-columns:repeat(6,1fr)}
   .app{display:flex;flex-direction:column;align-items:center;gap:7px;background:none;
     border:none;font-family:inherit;cursor:pointer;padding:0;color:var(--ink)}
-  .app .ic{width:clamp(44px,10vmin,56px);aspect-ratio:1;border-radius:14px;border:1px solid var(--line);
+  .app .ic{width:clamp(40px,8.6vmin,52px);aspect-ratio:1;border-radius:13px;border:1px solid var(--line);
     background:var(--card);display:flex;align-items:center;justify-content:center;
-    font-family:"Newsreader",Georgia,serif;font-size:clamp(20px,4.6vmin,26px);color:var(--ink)}
+    font-family:"Newsreader",Georgia,serif;font-size:clamp(18px,4vmin,24px);color:var(--ink)}
   .app:active .ic{border-color:var(--accent);color:var(--accent)}
   .app span{font-size:11.5px;color:var(--ink2);max-width:100%;overflow:hidden;
     text-overflow:ellipsis;white-space:nowrap}
@@ -213,7 +219,7 @@
     <div class="pages" id="pages">
 
       <!-- PAGE 1: widgets -->
-      <section class="page" aria-label="Home widgets">
+      <section class="page home" aria-label="Home widgets">
         <div class="wgrid">
           <div class="tile w-clock">
             <div>
@@ -276,7 +282,7 @@
       </section>
 
       <!-- PAGE 2: apps -->
-      <section class="page" aria-label="All apps">
+      <section class="page apps" aria-label="All apps">
         <div class="apps-head">
           <div class="search">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
