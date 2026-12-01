@@ -11,8 +11,8 @@ android {
         applicationId = "com.paperhome.launcher"
         minSdk = 29          // runs on Android 10+; your Boox is Android 13
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
 
     buildTypes {

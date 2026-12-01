@@ -7,12 +7,15 @@ import androidx.compose.ui.graphics.Color
 
 // Paper Home palette — flat ink-on-paper, tuned for the Kaleido 3 panel.
 // E Ink has no meaningful dark mode on this hardware, so the theme stays "paper".
-val Paper = Color(0xFFF6F4EE)   // warm e-ink white
-val Ink = Color(0xFF1B1A17)     // near-black ink
-val Ink2 = Color(0xFF4F4D47)    // secondary ink
-val Ink3 = Color(0xFF8B887F)    // tertiary / labels
-val Line = Color(0xFFD9D5C9)    // hairline rule
-val Accent = Color(0xFF5E6B4F)  // muted sage — survives the color layer
+// High-contrast e-ink palette. Kaleido 3 dims everything through its color
+// filter, so muted grays and colors disappear — legibility demands black on white.
+val Paper = Color(0xFFFFFFFF)   // pure white — maximum contrast
+val Ink = Color(0xFF000000)     // pure black text
+val Ink2 = Color(0xFF242320)    // dark secondary text (still near-black)
+val Ink3 = Color(0xFF3A3833)    // labels — dark enough to actually read on e-ink
+val Line = Color(0xFF1A1917)    // strong near-black borders (clearly visible)
+val Faint = Color(0xFFBDBAB1)   // light gray — ONLY for inactive tracks/dots
+val Accent = Color(0xFF000000)  // black emphasis — muted color washes out on Kaleido
 
 private val PaperColors = lightColorScheme(
     background = Paper,

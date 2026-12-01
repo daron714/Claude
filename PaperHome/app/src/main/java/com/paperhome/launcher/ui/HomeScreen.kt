@@ -188,7 +188,7 @@ private fun Tile(
     content: @Composable ColumnScope.() -> Unit
 ) {
     var m = modifier
-        .border(1.dp, Line, Shape)
+        .border(1.5.dp, Line, Shape)
         .background(Color.White, Shape)
     if (onClick != null) {
         m = m.clickable(
@@ -202,8 +202,8 @@ private fun Tile(
 @Composable
 private fun Label(text: String, color: Color = Ink3) {
     Text(
-        text.uppercase(), color = color, fontSize = 10.5.sp,
-        letterSpacing = 1.6.sp, fontWeight = FontWeight.Medium
+        text.uppercase(), color = color, fontSize = 11.5.sp,
+        letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold
     )
 }
 
@@ -237,7 +237,7 @@ private fun ContinueTile(modifier: Modifier = Modifier, onClick: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Label("Continue", Accent)
                 Text("The Shadow of the Wind", fontFamily = FontFamily.Serif, fontSize = 20.sp, color = Ink)
-                Text("Chapter 14 · 23 min left", color = Ink3, fontSize = 12.5.sp)
+                Text("Chapter 14 · 23 min left", color = Ink3, fontSize = 13.sp)
                 Spacer(Modifier.height(8.dp))
                 ProgressBar(0.62f)
             }
@@ -257,8 +257,8 @@ private fun Cover() {
 
 @Composable
 private fun ProgressBar(fraction: Float) {
-    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Line)) {
-        Box(Modifier.fillMaxWidth(fraction).height(4.dp).background(Accent))
+    Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(2.dp)).background(Faint)) {
+        Box(Modifier.fillMaxWidth(fraction).height(5.dp).background(Accent))
     }
 }
 
@@ -331,7 +331,7 @@ private fun StreakTile(modifier: Modifier = Modifier) {
             repeat(14) { i ->
                 Box(
                     Modifier.width(9.dp).height(14.dp).clip(RoundedCornerShape(2.dp))
-                        .background(if (i >= 2) Accent else Line)
+                        .background(if (i >= 2) Accent else Faint)
                 )
             }
         }
@@ -412,7 +412,7 @@ private fun AppTile(label: String, onClick: () -> Unit) {
             Text(label.take(1), fontFamily = FontFamily.Serif, fontSize = 24.sp, color = Ink)
         }
         Spacer(Modifier.height(7.dp))
-        Text(label, fontSize = 11.5.sp, color = Ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, fontSize = 12.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -490,7 +490,7 @@ private fun PageDots(current: Int, count: Int, modifier: Modifier) {
             Box(
                 Modifier.height(7.dp).width(if (on) 20.dp else 7.dp)
                     .clip(RoundedCornerShape(4.dp))
-                    .background(if (on) Ink else Line)
+                    .background(if (on) Ink else Faint)
             )
         }
     }
