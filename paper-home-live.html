@@ -1,198 +1,342 @@
 <title>Paper Home Live</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
-  /* Interactive launcher prototype. Single-theme by design: it represents an
-     e-ink device, which has no dark mode — flat ink-on-paper, committed. */
+  /* Two-page swipe launcher (widgets → apps), framed to the real Go Color 7
+     ratio with a portrait/landscape switch. Single-theme by design: it
+     represents an e-ink device, so flat ink-on-paper, committed. */
   :root{
     --paper:#f6f4ee; --ink:#1b1a17; --ink2:#4f4d47; --ink3:#8b887f;
-    --line:#d9d5c9; --accent:#5e6b4f; --desk:#dcd8cc; --flash:#1b1a17;
+    --line:#d9d5c9; --line2:#e7e3d7; --accent:#5e6b4f; --accent-soft:#e7ebe0;
+    --desk:#d7d3c7; --card:#ffffff;
+    --arn:0.752;                 /* portrait 1264/1680; landscape set via JS */
+    --stageH: calc(100dvh - 92px);
     color-scheme:light;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{height:100%}
   body{
-    margin:0;background:var(--desk);
+    margin:0;background:var(--desk);color:var(--ink);
     font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
-    display:flex;align-items:center;justify-content:center;
-    padding:0;
+    display:flex;flex-direction:column;align-items:center;
+    padding-left:max(10px,env(safe-area-inset-left,0px));
+    padding-right:max(10px,env(safe-area-inset-right,0px));
+    padding-top:max(10px,env(safe-area-inset-top,0px));
+    padding-bottom:max(10px,env(safe-area-inset-bottom,0px));
   }
-  /* The "device screen" — fills a phone, framed on larger screens */
+
+  /* top control bar */
+  .controls{width:100%;max-width:1100px;display:flex;align-items:center;
+    justify-content:space-between;gap:12px;padding:4px 6px 10px}
+  .brand{font-family:"Newsreader",Georgia,serif;font-size:17px;color:var(--ink)}
+  .brand small{font-family:"Inter",sans-serif;color:var(--ink3);font-size:11px;
+    letter-spacing:1.5px;text-transform:uppercase;margin-left:8px}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;
+    background:var(--card);overflow:hidden}
+  .seg button{border:none;background:none;font-family:inherit;font-size:12.5px;
+    color:var(--ink2);padding:7px 14px;cursor:pointer;display:flex;align-items:center;gap:6px}
+  .seg button svg{width:14px;height:14px}
+  .seg button.on{background:var(--ink);color:var(--paper)}
+
+  /* the device, sized to fit viewport while preserving the chosen ratio */
+  .stage{flex:1;width:100%;display:flex;align-items:center;justify-content:center;min-height:0}
   .device{
-    width:100%;max-width:430px;height:100%;min-height:100%;
-    background:var(--paper);color:var(--ink);
-    display:flex;flex-direction:column;position:relative;overflow:hidden;
-    padding-left:max(22px,env(safe-area-inset-left,0px));
-    padding-right:max(22px,env(safe-area-inset-right,0px));
-    padding-top:max(20px,env(safe-area-inset-top,0px));
-    padding-bottom:max(16px,env(safe-area-inset-bottom,0px));
-  }
-  @media (min-width:460px){
-    body{padding:24px}
-    .device{height:min(860px,94vh);min-height:0;border-radius:22px;
-      border:1px solid #15150f;box-shadow:0 0 0 10px #15150f}
+    width:min(94vw, calc(var(--stageH) * var(--arn)));
+    aspect-ratio:var(--arn);
+    max-height:100%;
+    background:var(--paper);position:relative;overflow:hidden;
+    border-radius:20px;border:1px solid #14140f;box-shadow:0 0 0 9px #14140f;
+    display:flex;flex-direction:column;
   }
 
-  /* status row */
-  .status{display:flex;justify-content:space-between;align-items:center;
-    color:var(--ink2);font-size:12px;letter-spacing:.3px;padding-bottom:6px}
-  .status .r{display:flex;gap:9px;align-items:center}
-  .status .b{font-weight:600}
+  /* horizontal paging */
+  .pages{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;height:100%;
+    scrollbar-width:none}
+  .pages::-webkit-scrollbar{display:none}
+  .page{flex:0 0 100%;width:100%;height:100%;scroll-snap-align:start;
+    overflow-y:auto;scrollbar-width:none;
+    padding:clamp(14px,3.2vmin,26px) clamp(14px,3.2vmin,24px) 46px}
+  .page::-webkit-scrollbar{display:none}
 
-  /* header */
-  .date{color:var(--ink3);text-transform:uppercase;letter-spacing:2px;
-    font-size:12px;font-weight:600;margin-top:6px}
-  .clock{font-family:"Newsreader",Georgia,serif;font-weight:400;
-    font-size:58px;line-height:1.02;margin:2px 0 0;letter-spacing:-.5px}
+  /* ---------- widgets ---------- */
+  .wgrid{display:grid;gap:clamp(9px,1.8vmin,14px)}
+  [data-orient="portrait"] .wgrid{
+    grid-template-columns:1fr 1fr;
+    grid-template-areas:"clock clock" "read read" "weather battery" "streak streak" "note next";
+  }
+  [data-orient="landscape"] .wgrid{
+    grid-template-columns:repeat(4,1fr);
+    grid-template-areas:"read read clock clock" "read read weather battery" "streak streak note next";
+  }
+  .tile{background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:clamp(11px,2.1vmin,16px);display:flex;flex-direction:column;min-width:0;
+    cursor:default}
+  .tile.tap{cursor:pointer}
+  .tile.tap:active{border-color:var(--accent)}
+  .k{color:var(--ink3);text-transform:uppercase;letter-spacing:1.6px;
+    font-size:10.5px;font-weight:600}
+  .big{font-family:"Newsreader",Georgia,serif;font-weight:400;line-height:1;
+    color:var(--ink)}
 
-  /* search + label row */
-  .barrow{display:flex;align-items:center;justify-content:space-between;
-    margin-top:22px;min-height:22px}
-  .label{color:var(--ink3);text-transform:uppercase;letter-spacing:2px;
-    font-size:11px;font-weight:600}
-  .iconbtn{background:none;border:none;color:var(--ink2);padding:4px;cursor:pointer;
-    display:flex;align-items:center}
-  .iconbtn svg{width:19px;height:19px}
-  .search{flex:1;display:none;align-items:center;gap:8px;
-    border:1px solid var(--line);border-radius:9px;background:#fff;padding:7px 10px}
-  .search.open{display:flex}
-  .barrow.searching .label,.barrow.searching .iconbtn.s{display:none}
+  .w-clock{grid-area:clock;flex-direction:row;align-items:center;justify-content:space-between}
+  .w-clock .time{font-family:"Newsreader",Georgia,serif;font-size:clamp(34px,8vmin,60px);line-height:.95}
+  .w-clock .date{color:var(--ink3);font-size:12px;letter-spacing:1.4px;text-transform:uppercase;margin-top:4px}
+  .w-clock .meta{text-align:right;color:var(--ink2);font-size:12px;line-height:1.6}
+  .w-clock .meta b{color:var(--ink);font-weight:600}
+
+  .w-read{grid-area:read;flex-direction:row;gap:14px}
+  .cover{flex:0 0 clamp(52px,12vmin,76px);align-self:center;aspect-ratio:3/4;border-radius:6px;
+    border:1px solid var(--line);background:linear-gradient(180deg,#ece7da,#ded7c4);position:relative;overflow:hidden}
+  .cover::after{content:"";position:absolute;left:8px;right:8px;top:30%;height:2px;background:var(--accent);
+    box-shadow:0 8px 0 var(--ink3),0 15px 0 var(--ink3)}
+  .w-read .body{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
+  .w-read .title{font-family:"Newsreader",Georgia,serif;font-size:clamp(17px,3.4vmin,22px);line-height:1.12;margin:4px 0 2px}
+  .w-read .sub{color:var(--ink3);font-size:12.5px}
+  .bar{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin-top:10px}
+  .bar i{display:block;height:100%;background:var(--accent)}
+
+  .w-weather{grid-area:weather}
+  .w-battery{grid-area:battery}
+  .w-weather .big,.w-battery .big{font-size:clamp(26px,5.5vmin,38px);margin:6px 0 2px}
+  .w-weather .sub,.w-battery .sub{color:var(--ink2);font-size:12.5px}
+  .w-weather .lo{color:var(--ink3);font-size:11.5px;margin-top:3px}
+
+  .w-streak{grid-area:streak}
+  .w-streak .row{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+  .w-streak .big{font-size:clamp(20px,4.4vmin,30px);margin-top:4px}
+  .dots{display:flex;gap:4px;margin-top:10px;flex-wrap:wrap}
+  .dots span{width:9px;height:14px;border-radius:2px;background:var(--line)}
+  .dots span.f{background:var(--accent)}
+
+  .w-note{grid-area:note}
+  .w-note .line{color:var(--ink);font-size:13.5px;line-height:1.4;margin-top:7px}
+  .w-next{grid-area:next}
+  .w-next .t{font-family:"Newsreader",Georgia,serif;font-size:clamp(16px,3.2vmin,20px);margin-top:6px}
+  .w-next .sub{color:var(--ink3);font-size:12px;margin-top:2px}
+
+  /* ---------- apps page ---------- */
+  .apps-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+  .search{flex:1;display:flex;align-items:center;gap:8px;border:1px solid var(--line);
+    border-radius:11px;background:var(--card);padding:9px 12px}
+  .search svg{width:17px;height:17px;color:var(--ink3);flex:0 0 auto}
   .search input{border:none;outline:none;background:none;flex:1;color:var(--ink);
     font-size:15px;font-family:inherit}
   .search input::placeholder{color:var(--ink3)}
-  .search .x{background:none;border:none;color:var(--ink3);cursor:pointer;font-size:16px;padding:0 2px}
+  .appgrid{display:grid;gap:clamp(10px,2.4vmin,18px) clamp(8px,2vmin,12px)}
+  [data-orient="portrait"] .appgrid{grid-template-columns:repeat(4,1fr)}
+  [data-orient="landscape"] .appgrid{grid-template-columns:repeat(6,1fr)}
+  .app{display:flex;flex-direction:column;align-items:center;gap:7px;background:none;
+    border:none;font-family:inherit;cursor:pointer;padding:0;color:var(--ink)}
+  .app .ic{width:clamp(44px,10vmin,56px);aspect-ratio:1;border-radius:14px;border:1px solid var(--line);
+    background:var(--card);display:flex;align-items:center;justify-content:center;
+    font-family:"Newsreader",Georgia,serif;font-size:clamp(20px,4.6vmin,26px);color:var(--ink)}
+  .app:active .ic{border-color:var(--accent);color:var(--accent)}
+  .app span{font-size:11.5px;color:var(--ink2);max-width:100%;overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap}
+  .empty{color:var(--ink3);font-style:italic;font-size:14px;padding:14px 2px}
 
-  /* app list */
-  .list{flex:1;overflow-y:auto;margin-top:8px;-webkit-overflow-scrolling:touch}
-  .app{display:block;width:100%;text-align:left;background:none;border:none;
-    color:var(--ink);font-size:19px;font-family:inherit;
-    padding:12px 2px;cursor:pointer;border-bottom:1px solid transparent}
-  .app:active{color:var(--accent)}
-  .empty{color:var(--ink3);font-size:15px;padding:16px 2px;font-style:italic}
+  /* ---------- paging chrome ---------- */
+  .pager{position:absolute;left:0;right:0;bottom:10px;display:flex;align-items:center;
+    justify-content:center;gap:9px;pointer-events:none}
+  .pdot{width:7px;height:7px;border-radius:50%;background:var(--line);transition:background .2s,width .2s}
+  .pdot.on{background:var(--ink);width:20px;border-radius:4px}
+  .chev{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;
+    border:1px solid var(--line);background:rgba(246,244,238,.9);color:var(--ink2);
+    display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:5}
+  .chev svg{width:17px;height:17px}
+  .chev.prev{left:8px}.chev.next{right:8px}
+  .chev.hide{display:none}
+  @media (max-width:560px){.chev{display:none}}
 
-  /* dock */
-  .dock{display:flex;justify-content:space-between;align-items:center;
-    border-top:1px solid var(--line);padding-top:12px;margin-top:4px}
-  .dock button{background:none;border:none;color:var(--ink2);font-family:inherit;
-    font-size:13px;cursor:pointer;padding:4px 2px}
-  .dock button:active{color:var(--accent)}
-
-  /* launch overlay — mimics opening an app + an e-ink refresh flash */
-  .overlay{position:absolute;inset:0;background:var(--paper);
-    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
-    opacity:0;pointer-events:none;transition:opacity .12s}
+  /* launch overlay */
+  .overlay{position:absolute;inset:0;background:var(--paper);display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:12px;opacity:0;pointer-events:none;transition:opacity .12s;z-index:9}
   .overlay.show{opacity:1;pointer-events:auto}
-  .overlay .glyph{width:54px;height:54px;border:1.5px solid var(--ink);border-radius:14px;
-    display:flex;align-items:center;justify-content:center}
-  .overlay .glyph svg{width:26px;height:26px;color:var(--ink)}
-  .overlay .name{font-family:"Newsreader",Georgia,serif;font-size:22px}
-  .overlay .sub{color:var(--ink3);font-size:13px;letter-spacing:.3px}
-  .flash{position:absolute;inset:0;background:var(--flash);opacity:0;pointer-events:none}
+  .overlay .g{width:58px;aspect-ratio:1;border:1.5px solid var(--ink);border-radius:15px;
+    display:flex;align-items:center;justify-content:center;font-family:"Newsreader",serif;font-size:28px}
+  .overlay .nm{font-family:"Newsreader",Georgia,serif;font-size:22px}
+  .overlay .s{color:var(--ink3);font-size:12.5px}
+  .flash{position:absolute;inset:0;background:var(--ink);opacity:0;pointer-events:none;z-index:8}
   .flash.go{animation:eink .22s steps(1) 1}
   @keyframes eink{0%{opacity:1}100%{opacity:0}}
   @media (prefers-reduced-motion:reduce){.flash.go{animation:none}}
-
-  .hint{position:absolute;left:0;right:0;bottom:-40px}
 </style>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap">
 
-<div class="device" id="device">
-  <div class="status">
-    <span id="stime">9:41</span>
-    <span class="r"><span class="b" id="rmode">HD</span><span>·</span><span>Wi-Fi</span><span>·</span><span>78%</span></span>
+<div class="controls">
+  <div class="brand">Paper Home <small>Live preview</small></div>
+  <div class="seg" id="seg">
+    <button class="on" data-o="portrait">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="3" width="10" height="18" rx="2"/></svg>Vertical</button>
+    <button data-o="landscape">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="7" width="18" height="10" rx="2"/></svg>Horizontal</button>
   </div>
+</div>
 
-  <div class="date" id="date">MONDAY, 1 DEC</div>
-  <div class="clock" id="clock">9:41</div>
+<div class="stage">
+  <div class="device" id="device" data-orient="portrait">
+    <div class="pages" id="pages">
 
-  <div class="barrow" id="barrow">
-    <span class="label">LIBRARY</span>
-    <button class="iconbtn s" id="searchBtn" aria-label="Search apps">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-    </button>
-    <div class="search" id="search">
-      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#8b887f" stroke-width="1.7"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-      <input id="searchInput" placeholder="Search apps" autocomplete="off" spellcheck="false">
-      <button class="x" id="searchClose" aria-label="Close search">✕</button>
+      <!-- PAGE 1: widgets -->
+      <section class="page" aria-label="Home widgets">
+        <div class="wgrid">
+          <div class="tile w-clock">
+            <div>
+              <div class="time" id="clock">9:41</div>
+              <div class="date" id="date">MONDAY, 1 DEC</div>
+            </div>
+            <div class="meta"><b id="smode">HD</b> refresh<br>Wi-Fi · <b>78%</b></div>
+          </div>
+
+          <div class="tile tap w-read" data-launch="KOReader">
+            <div class="cover" aria-hidden="true"></div>
+            <div class="body">
+              <div class="k" style="color:var(--accent)">Continue</div>
+              <div class="title">The Shadow of the Wind</div>
+              <div class="sub">Chapter 14 · 23 min left</div>
+              <div class="bar"><i style="width:62%"></i></div>
+            </div>
+          </div>
+
+          <div class="tile w-weather">
+            <div class="k">Weather</div>
+            <div class="big">7°</div>
+            <div class="sub">Overcast</div>
+            <div class="lo">H 9°  ·  L 2°</div>
+          </div>
+
+          <div class="tile w-battery">
+            <div class="k">Device</div>
+            <div class="big" id="batt">78%</div>
+            <div class="sub">41.2 GB free</div>
+            <div class="lo" style="color:var(--ink3);font-size:11.5px;margin-top:3px">Battery · Storage</div>
+          </div>
+
+          <div class="tile w-streak">
+            <div class="row"><div class="k">Reading streak</div><div class="k" style="color:var(--accent)">18 pages today</div></div>
+            <div class="big">12 days</div>
+            <div class="dots" id="streak"></div>
+          </div>
+
+          <div class="tile tap w-note" data-launch="Notes">
+            <div class="k">Quick note</div>
+            <div class="line">Finish ch. 15 before book club Thu. Return the Zafón by the 9th.</div>
+          </div>
+
+          <div class="tile tap w-next" data-launch="Calendar">
+            <div class="k">Up next</div>
+            <div class="t">10:30 — Standup</div>
+            <div class="sub">Team sync · 30 min</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAGE 2: apps -->
+      <section class="page" aria-label="All apps">
+        <div class="apps-head">
+          <div class="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+            <input id="q" placeholder="Search apps" autocomplete="off" spellcheck="false">
+          </div>
+        </div>
+        <div class="appgrid" id="appgrid"></div>
+      </section>
     </div>
+
+    <button class="chev prev hide" id="prev" aria-label="Previous page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button class="chev next" id="next" aria-label="Next page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 5l7 7-7 7"/></svg></button>
+
+    <div class="pager"><span class="pdot on"></span><span class="pdot"></span></div>
+
+    <div class="overlay" id="overlay">
+      <div class="g" id="ovG">A</div>
+      <div class="nm" id="ovN">Opening…</div>
+      <div class="s">a real launcher opens the actual app</div>
+    </div>
+    <div class="flash" id="flash"></div>
   </div>
-
-  <div class="list" id="list"></div>
-
-  <div class="dock" id="dock"></div>
-
-  <div class="overlay" id="overlay">
-    <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 5h16v14H4z"/><path d="M4 9h16"/></svg></div>
-    <div class="name" id="ovName">Opening…</div>
-    <div class="sub">a real launcher opens the actual app</div>
-  </div>
-  <div class="flash" id="flash"></div>
 </div>
 
 <script>
   var APPS = ["Calendar","Calibre","Einkbro","Files","Gmail","KOReader","Kindle",
-    "Librera","Moon+ Reader","NeoReader","Notes","Play Store","Pocket","Settings","Todoist"];
-  var FAVS = ["NeoReader","KOReader","Einkbro","Settings"];
+    "Librera","Moon+ Reader","NeoReader","Notes","Play Store","Pocket","Settings","Todoist","Weather"];
 
-  var listEl = document.getElementById('list');
-  var dockEl = document.getElementById('dock');
-  var overlay = document.getElementById('overlay');
-  var ovName = document.getElementById('ovName');
-  var flash = document.getElementById('flash');
+  var pages=document.getElementById('pages'), device=document.getElementById('device'),
+      overlay=document.getElementById('overlay'), ovN=document.getElementById('ovN'),
+      ovG=document.getElementById('ovG'), flash=document.getElementById('flash');
 
   function launch(name){
-    ovName.textContent = "Opening " + name;
+    ovG.textContent = name.charAt(0);
+    ovN.textContent = "Opening " + name;
     flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
     overlay.classList.add('show');
     setTimeout(function(){ overlay.classList.remove('show'); }, 950);
   }
 
-  function renderList(filter){
-    filter = (filter||"").trim().toLowerCase();
-    listEl.innerHTML = "";
-    var shown = APPS.filter(function(a){ return a.toLowerCase().indexOf(filter) !== -1; });
-    if(shown.length === 0){
-      var e = document.createElement('div'); e.className='empty';
-      e.textContent = 'No apps match "' + filter + '"'; listEl.appendChild(e); return;
-    }
+  // widgets that launch
+  document.querySelectorAll('[data-launch]').forEach(function(el){
+    el.addEventListener('click', function(){ launch(el.getAttribute('data-launch')); });
+  });
+
+  // apps grid + search
+  var grid=document.getElementById('appgrid');
+  function renderApps(f){
+    f=(f||"").trim().toLowerCase(); grid.innerHTML="";
+    var shown=APPS.filter(function(a){return a.toLowerCase().indexOf(f)!==-1;});
+    if(!shown.length){var e=document.createElement('div');e.className='empty';
+      e.textContent='No apps match "'+f+'"';grid.appendChild(e);return;}
     shown.forEach(function(name){
-      var b = document.createElement('button'); b.className='app'; b.textContent=name;
-      b.addEventListener('click', function(){ launch(name); });
-      listEl.appendChild(b);
+      var b=document.createElement('button');b.className='app';
+      b.innerHTML='<span class="ic">'+name.charAt(0)+'</span><span>'+name+'</span>';
+      b.addEventListener('click',function(){launch(name);});
+      grid.appendChild(b);
     });
   }
+  document.getElementById('q').addEventListener('input',function(e){renderApps(e.target.value);});
 
-  FAVS.forEach(function(name){
-    var b = document.createElement('button'); b.textContent=name;
-    b.addEventListener('click', function(){ launch(name); });
-    dockEl.appendChild(b);
+  // reading streak dots
+  var streak=document.getElementById('streak');
+  for(var i=0;i<14;i++){var s=document.createElement('span');if(i>=2)s.className='f';streak.appendChild(s);}
+
+  // orientation
+  var seg=document.getElementById('seg');
+  seg.addEventListener('click',function(e){
+    var b=e.target.closest('button'); if(!b)return;
+    var o=b.getAttribute('data-o');
+    seg.querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b);});
+    device.setAttribute('data-orient',o);
+    document.documentElement.style.setProperty('--arn', o==='landscape' ? '1.329' : '0.752');
+    var idx=curPage();
+    requestAnimationFrame(function(){ pages.scrollLeft = idx*pages.clientWidth; });
   });
 
-  // search toggle
-  var barrow=document.getElementById('barrow'), search=document.getElementById('search'),
-      searchInput=document.getElementById('searchInput');
-  document.getElementById('searchBtn').addEventListener('click', function(){
-    barrow.classList.add('searching'); search.classList.add('open'); searchInput.focus();
-  });
-  function closeSearch(){
-    barrow.classList.remove('searching'); search.classList.remove('open');
-    searchInput.value=""; renderList("");
+  // paging: dots + chevrons + keys
+  var dots=document.querySelectorAll('.pdot'), prev=document.getElementById('prev'), next=document.getElementById('next');
+  function curPage(){ return Math.round(pages.scrollLeft/pages.clientWidth); }
+  function sync(){
+    var i=curPage();
+    dots.forEach(function(d,n){d.classList.toggle('on',n===i);});
+    prev.classList.toggle('hide', i===0);
+    next.classList.toggle('hide', i===1);
   }
-  document.getElementById('searchClose').addEventListener('click', closeSearch);
-  searchInput.addEventListener('input', function(){ renderList(searchInput.value); });
+  pages.addEventListener('scroll',sync,{passive:true});
+  prev.addEventListener('click',function(){pages.scrollTo({left:0,behavior:'smooth'});});
+  next.addEventListener('click',function(){pages.scrollTo({left:pages.clientWidth,behavior:'smooth'});});
+  window.addEventListener('keydown',function(e){
+    if(e.key==='ArrowRight')pages.scrollTo({left:pages.clientWidth,behavior:'smooth'});
+    if(e.key==='ArrowLeft')pages.scrollTo({left:0,behavior:'smooth'});
+  });
 
-  // live clock
-  function pad(n){ return (n<10?'0':'')+n; }
+  // clock
+  function pad(n){return(n<10?'0':'')+n;}
   function tick(){
-    var d = new Date();
-    var h = d.getHours(), m = d.getMinutes();
-    var h12 = h % 12; if(h12===0) h12=12;
-    var t = h12 + ":" + pad(m);
-    document.getElementById('clock').textContent = t;
-    document.getElementById('stime').textContent = t;
+    var d=new Date(),h=d.getHours(),m=d.getMinutes(),h12=h%12;if(h12===0)h12=12;
+    var t=h12+":"+pad(m);
+    document.getElementById('clock').textContent=t;
     var days=["SUNDAY","MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY","SATURDAY"];
     var mon=["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
-    document.getElementById('date').textContent = days[d.getDay()]+", "+d.getDate()+" "+mon[d.getMonth()];
+    document.getElementById('date').textContent=days[d.getDay()]+", "+d.getDate()+" "+mon[d.getMonth()];
   }
-  tick(); setInterval(tick, 1000);
-  renderList("");
+  tick();setInterval(tick,1000);
+  renderApps("");
+  sync();
 </script>
