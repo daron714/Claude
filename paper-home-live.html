@@ -1,0 +1,198 @@
+<title>Paper Home Live</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+  /* Interactive launcher prototype. Single-theme by design: it represents an
+     e-ink device, which has no dark mode — flat ink-on-paper, committed. */
+  :root{
+    --paper:#f6f4ee; --ink:#1b1a17; --ink2:#4f4d47; --ink3:#8b887f;
+    --line:#d9d5c9; --accent:#5e6b4f; --desk:#dcd8cc; --flash:#1b1a17;
+    color-scheme:light;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0;background:var(--desk);
+    font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+    display:flex;align-items:center;justify-content:center;
+    padding:0;
+  }
+  /* The "device screen" — fills a phone, framed on larger screens */
+  .device{
+    width:100%;max-width:430px;height:100%;min-height:100%;
+    background:var(--paper);color:var(--ink);
+    display:flex;flex-direction:column;position:relative;overflow:hidden;
+    padding-left:max(22px,env(safe-area-inset-left,0px));
+    padding-right:max(22px,env(safe-area-inset-right,0px));
+    padding-top:max(20px,env(safe-area-inset-top,0px));
+    padding-bottom:max(16px,env(safe-area-inset-bottom,0px));
+  }
+  @media (min-width:460px){
+    body{padding:24px}
+    .device{height:min(860px,94vh);min-height:0;border-radius:22px;
+      border:1px solid #15150f;box-shadow:0 0 0 10px #15150f}
+  }
+
+  /* status row */
+  .status{display:flex;justify-content:space-between;align-items:center;
+    color:var(--ink2);font-size:12px;letter-spacing:.3px;padding-bottom:6px}
+  .status .r{display:flex;gap:9px;align-items:center}
+  .status .b{font-weight:600}
+
+  /* header */
+  .date{color:var(--ink3);text-transform:uppercase;letter-spacing:2px;
+    font-size:12px;font-weight:600;margin-top:6px}
+  .clock{font-family:"Newsreader",Georgia,serif;font-weight:400;
+    font-size:58px;line-height:1.02;margin:2px 0 0;letter-spacing:-.5px}
+
+  /* search + label row */
+  .barrow{display:flex;align-items:center;justify-content:space-between;
+    margin-top:22px;min-height:22px}
+  .label{color:var(--ink3);text-transform:uppercase;letter-spacing:2px;
+    font-size:11px;font-weight:600}
+  .iconbtn{background:none;border:none;color:var(--ink2);padding:4px;cursor:pointer;
+    display:flex;align-items:center}
+  .iconbtn svg{width:19px;height:19px}
+  .search{flex:1;display:none;align-items:center;gap:8px;
+    border:1px solid var(--line);border-radius:9px;background:#fff;padding:7px 10px}
+  .search.open{display:flex}
+  .barrow.searching .label,.barrow.searching .iconbtn.s{display:none}
+  .search input{border:none;outline:none;background:none;flex:1;color:var(--ink);
+    font-size:15px;font-family:inherit}
+  .search input::placeholder{color:var(--ink3)}
+  .search .x{background:none;border:none;color:var(--ink3);cursor:pointer;font-size:16px;padding:0 2px}
+
+  /* app list */
+  .list{flex:1;overflow-y:auto;margin-top:8px;-webkit-overflow-scrolling:touch}
+  .app{display:block;width:100%;text-align:left;background:none;border:none;
+    color:var(--ink);font-size:19px;font-family:inherit;
+    padding:12px 2px;cursor:pointer;border-bottom:1px solid transparent}
+  .app:active{color:var(--accent)}
+  .empty{color:var(--ink3);font-size:15px;padding:16px 2px;font-style:italic}
+
+  /* dock */
+  .dock{display:flex;justify-content:space-between;align-items:center;
+    border-top:1px solid var(--line);padding-top:12px;margin-top:4px}
+  .dock button{background:none;border:none;color:var(--ink2);font-family:inherit;
+    font-size:13px;cursor:pointer;padding:4px 2px}
+  .dock button:active{color:var(--accent)}
+
+  /* launch overlay — mimics opening an app + an e-ink refresh flash */
+  .overlay{position:absolute;inset:0;background:var(--paper);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+    opacity:0;pointer-events:none;transition:opacity .12s}
+  .overlay.show{opacity:1;pointer-events:auto}
+  .overlay .glyph{width:54px;height:54px;border:1.5px solid var(--ink);border-radius:14px;
+    display:flex;align-items:center;justify-content:center}
+  .overlay .glyph svg{width:26px;height:26px;color:var(--ink)}
+  .overlay .name{font-family:"Newsreader",Georgia,serif;font-size:22px}
+  .overlay .sub{color:var(--ink3);font-size:13px;letter-spacing:.3px}
+  .flash{position:absolute;inset:0;background:var(--flash);opacity:0;pointer-events:none}
+  .flash.go{animation:eink .22s steps(1) 1}
+  @keyframes eink{0%{opacity:1}100%{opacity:0}}
+  @media (prefers-reduced-motion:reduce){.flash.go{animation:none}}
+
+  .hint{position:absolute;left:0;right:0;bottom:-40px}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400&display=swap">
+
+<div class="device" id="device">
+  <div class="status">
+    <span id="stime">9:41</span>
+    <span class="r"><span class="b" id="rmode">HD</span><span>·</span><span>Wi-Fi</span><span>·</span><span>78%</span></span>
+  </div>
+
+  <div class="date" id="date">MONDAY, 1 DEC</div>
+  <div class="clock" id="clock">9:41</div>
+
+  <div class="barrow" id="barrow">
+    <span class="label">LIBRARY</span>
+    <button class="iconbtn s" id="searchBtn" aria-label="Search apps">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+    </button>
+    <div class="search" id="search">
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#8b887f" stroke-width="1.7"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      <input id="searchInput" placeholder="Search apps" autocomplete="off" spellcheck="false">
+      <button class="x" id="searchClose" aria-label="Close search">✕</button>
+    </div>
+  </div>
+
+  <div class="list" id="list"></div>
+
+  <div class="dock" id="dock"></div>
+
+  <div class="overlay" id="overlay">
+    <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 5h16v14H4z"/><path d="M4 9h16"/></svg></div>
+    <div class="name" id="ovName">Opening…</div>
+    <div class="sub">a real launcher opens the actual app</div>
+  </div>
+  <div class="flash" id="flash"></div>
+</div>
+
+<script>
+  var APPS = ["Calendar","Calibre","Einkbro","Files","Gmail","KOReader","Kindle",
+    "Librera","Moon+ Reader","NeoReader","Notes","Play Store","Pocket","Settings","Todoist"];
+  var FAVS = ["NeoReader","KOReader","Einkbro","Settings"];
+
+  var listEl = document.getElementById('list');
+  var dockEl = document.getElementById('dock');
+  var overlay = document.getElementById('overlay');
+  var ovName = document.getElementById('ovName');
+  var flash = document.getElementById('flash');
+
+  function launch(name){
+    ovName.textContent = "Opening " + name;
+    flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
+    overlay.classList.add('show');
+    setTimeout(function(){ overlay.classList.remove('show'); }, 950);
+  }
+
+  function renderList(filter){
+    filter = (filter||"").trim().toLowerCase();
+    listEl.innerHTML = "";
+    var shown = APPS.filter(function(a){ return a.toLowerCase().indexOf(filter) !== -1; });
+    if(shown.length === 0){
+      var e = document.createElement('div'); e.className='empty';
+      e.textContent = 'No apps match "' + filter + '"'; listEl.appendChild(e); return;
+    }
+    shown.forEach(function(name){
+      var b = document.createElement('button'); b.className='app'; b.textContent=name;
+      b.addEventListener('click', function(){ launch(name); });
+      listEl.appendChild(b);
+    });
+  }
+
+  FAVS.forEach(function(name){
+    var b = document.createElement('button'); b.textContent=name;
+    b.addEventListener('click', function(){ launch(name); });
+    dockEl.appendChild(b);
+  });
+
+  // search toggle
+  var barrow=document.getElementById('barrow'), search=document.getElementById('search'),
+      searchInput=document.getElementById('searchInput');
+  document.getElementById('searchBtn').addEventListener('click', function(){
+    barrow.classList.add('searching'); search.classList.add('open'); searchInput.focus();
+  });
+  function closeSearch(){
+    barrow.classList.remove('searching'); search.classList.remove('open');
+    searchInput.value=""; renderList("");
+  }
+  document.getElementById('searchClose').addEventListener('click', closeSearch);
+  searchInput.addEventListener('input', function(){ renderList(searchInput.value); });
+
+  // live clock
+  function pad(n){ return (n<10?'0':'')+n; }
+  function tick(){
+    var d = new Date();
+    var h = d.getHours(), m = d.getMinutes();
+    var h12 = h % 12; if(h12===0) h12=12;
+    var t = h12 + ":" + pad(m);
+    document.getElementById('clock').textContent = t;
+    document.getElementById('stime').textContent = t;
+    var days=["SUNDAY","MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY","SATURDAY"];
+    var mon=["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+    document.getElementById('date').textContent = days[d.getDay()]+", "+d.getDate()+" "+mon[d.getMonth()];
+  }
+  tick(); setInterval(tick, 1000);
+  renderList("");
+</script>
