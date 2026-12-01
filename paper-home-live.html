@@ -61,11 +61,11 @@
   .wgrid{display:grid;gap:clamp(9px,1.8vmin,14px)}
   [data-orient="portrait"] .wgrid{
     grid-template-columns:1fr 1fr;
-    grid-template-areas:"clock clock" "read read" "weather battery" "streak streak" "note next";
+    grid-template-areas:"clock clock" "read read" "shelf shelf" "weather battery" "streak streak" "note next";
   }
   [data-orient="landscape"] .wgrid{
     grid-template-columns:repeat(4,1fr);
-    grid-template-areas:"read read clock clock" "read read weather battery" "streak streak note next";
+    grid-template-areas:"read read clock clock" "read read weather battery" "shelf shelf shelf shelf" "streak streak note next";
   }
   .tile{background:var(--card);border:1px solid var(--line);border-radius:16px;
     padding:clamp(11px,2.1vmin,16px);display:flex;flex-direction:column;min-width:0;
@@ -112,6 +112,42 @@
   .w-next{grid-area:next}
   .w-next .t{font-family:"Newsreader",Georgia,serif;font-size:clamp(16px,3.2vmin,20px);margin-top:6px}
   .w-next .sub{color:var(--ink3);font-size:12px;margin-top:2px}
+
+  /* reading shelf (recent 5) */
+  .w-shelf{grid-area:shelf}
+  .shelf-head{display:flex;align-items:center;justify-content:space-between}
+  .alllink{background:none;border:none;font-family:inherit;color:var(--accent);
+    font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:3px;padding:0}
+  .alllink svg{width:13px;height:13px}
+  .shelf{display:flex;gap:clamp(8px,1.8vmin,12px);margin-top:11px}
+  .bk{flex:1;min-width:0;background:none;border:none;padding:0;cursor:pointer;
+    display:flex;flex-direction:column;gap:5px}
+  .bkc{aspect-ratio:3/4;border:1px solid var(--line);border-radius:5px;overflow:hidden;position:relative;
+    background:linear-gradient(160deg,#fbfaf6,#e9e3d5)}
+  .bkc::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent)}
+  .bk:active .bkc{border-color:var(--accent)}
+  .bkc.mini::after{content:"";position:absolute;left:11px;right:7px;bottom:9px;height:2px;
+    background:var(--ink3);box-shadow:0 5px 0 rgba(139,136,127,.55)}
+  .bkt{font-family:"Newsreader",Georgia,serif;font-size:10px;line-height:1.2;color:var(--ink2);
+    padding:8px 7px 7px 11px;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+  .bkmeta{display:flex;flex-direction:column;min-width:0}
+  .bkmeta b{font-size:11.5px;font-weight:500;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bkmeta i{font-style:normal;font-size:10.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* full library overlay */
+  .library{position:absolute;inset:0;background:var(--paper);z-index:7;display:flex;flex-direction:column;
+    padding:clamp(14px,3.2vmin,24px) clamp(14px,3.2vmin,22px) 8px}
+  .lib-top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px}
+  .lib-title{font-family:"Newsreader",Georgia,serif;font-size:clamp(22px,5vmin,30px);line-height:1}
+  .lib-sub{color:var(--ink3);font-size:11px;letter-spacing:1.2px;text-transform:uppercase;margin-top:4px}
+  .lib-x{background:none;border:1px solid var(--line);border-radius:999px;width:34px;height:34px;
+    color:var(--ink2);font-size:15px;cursor:pointer;flex:0 0 auto}
+  .lib-grid{flex:1;overflow-y:auto;display:grid;align-content:start;
+    gap:clamp(12px,2.6vmin,18px) clamp(10px,2.2vmin,14px);scrollbar-width:none}
+  .lib-grid::-webkit-scrollbar{display:none}
+  [data-orient="portrait"] .lib-grid{grid-template-columns:repeat(3,1fr)}
+  [data-orient="landscape"] .lib-grid{grid-template-columns:repeat(5,1fr)}
+  .lib-foot{color:var(--ink3);font-size:11px;text-align:center;padding:9px 0 2px}
 
   /* ---------- apps page ---------- */
   .apps-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
@@ -197,6 +233,15 @@
             </div>
           </div>
 
+          <div class="tile w-shelf">
+            <div class="shelf-head">
+              <div class="k">Reading</div>
+              <button class="alllink" id="allBtn">All books
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 5l7 7-7 7"/></svg></button>
+            </div>
+            <div class="shelf" id="shelf"></div>
+          </div>
+
           <div class="tile w-weather">
             <div class="k">Weather</div>
             <div class="big">7°</div>
@@ -247,6 +292,18 @@
 
     <div class="pager"><span class="pdot on"></span><span class="pdot"></span></div>
 
+    <div class="library" id="library" hidden>
+      <div class="lib-top">
+        <div>
+          <div class="lib-title">All Books</div>
+          <div class="lib-sub" id="libCount">37 books</div>
+        </div>
+        <button class="lib-x" id="libClose" aria-label="Close library">✕</button>
+      </div>
+      <div class="lib-grid" id="libGrid"></div>
+      <div class="lib-foot">On your Boox this opens your reader's library (KOReader / NeoReader).</div>
+    </div>
+
     <div class="overlay" id="overlay">
       <div class="g" id="ovG">A</div>
       <div class="nm" id="ovN">Opening…</div>
@@ -296,6 +353,48 @@
   // reading streak dots
   var streak=document.getElementById('streak');
   for(var i=0;i<14;i++){var s=document.createElement('span');if(i>=2)s.className='f';streak.appendChild(s);}
+
+  // ---- books: recent-5 shelf + full library ----
+  var BOOKS = [
+    {t:"The Shadow of the Wind", a:"Carlos Ruiz Zafón"},
+    {t:"Pachinko", a:"Min Jin Lee"},
+    {t:"Project Hail Mary", a:"Andy Weir"},
+    {t:"The Overstory", a:"Richard Powers"},
+    {t:"Klara and the Sun", a:"Kazuo Ishiguro"},
+    {t:"Piranesi", a:"Susanna Clarke"},
+    {t:"The Name of the Wind", a:"Patrick Rothfuss"},
+    {t:"Dune", a:"Frank Herbert"},
+    {t:"Normal People", a:"Sally Rooney"},
+    {t:"The Goldfinch", a:"Donna Tartt"},
+    {t:"Circe", a:"Madeline Miller"},
+    {t:"A Gentleman in Moscow", a:"Amor Towles"},
+    {t:"The Secret History", a:"Donna Tartt"},
+    {t:"Educated", a:"Tara Westover"},
+    {t:"Cloud Atlas", a:"David Mitchell"},
+    {t:"Station Eleven", a:"Emily St. John Mandel"},
+    {t:"The Night Circus", a:"Erin Morgenstern"}
+  ];
+  function escapeHtml(s){return s.replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c];});}
+  function bookEl(b, full){
+    var c=document.createElement('button'); c.className='bk';
+    var title=escapeHtml(b.t), author=escapeHtml(b.a);
+    if(full){
+      c.innerHTML='<span class="bkc"><span class="bkt">'+title+'</span></span>'+
+        '<span class="bkmeta"><b>'+title+'</b><i>'+author+'</i></span>';
+    }else{
+      c.innerHTML='<span class="bkc mini"></span>';
+    }
+    c.addEventListener('click',function(){ launch(b.t); });
+    return c;
+  }
+  var shelf=document.getElementById('shelf');
+  BOOKS.slice(0,5).forEach(function(b){ shelf.appendChild(bookEl(b,false)); });
+
+  var library=document.getElementById('library'), libGrid=document.getElementById('libGrid');
+  BOOKS.forEach(function(b){ libGrid.appendChild(bookEl(b,true)); });
+  document.getElementById('libCount').textContent = BOOKS.length + " books";
+  document.getElementById('allBtn').addEventListener('click',function(){ library.hidden=false; });
+  document.getElementById('libClose').addEventListener('click',function(){ library.hidden=true; });
 
   // orientation
   var seg=document.getElementById('seg');
