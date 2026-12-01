@@ -1,0 +1,174 @@
+<title>Paper Home</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+  /* Layout: centered to-scale device frame (Go Color 7 ≈ 3:4), annotation rail that wraps below on phones.
+     Design language: flat ink-on-paper — hairline borders not shadows, one muted accent, print-grade whitespace. */
+  :root{
+    --paper:#f6f4ee;        /* warm e-ink white */
+    --ink:#1b1a17;          /* near-black ink */
+    --ink-2:#4f4d47;        /* secondary ink */
+    --ink-3:#8b887f;        /* tertiary / hairlines text */
+    --line:#d9d5c9;         /* hairline border */
+    --accent:#5e6b4f;       /* muted Kaleido-safe sage (survives 150ppi color layer) */
+    --bg:#e7e3d8;           /* desk background behind device */
+    --panel:#ffffff;        /* page surface for annotations */
+    --panel-line:#e2ded2;
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#17181a; --panel:#1f2023; --panel-line:#303236;
+      --ink:#101014; /* device itself stays "paper" — e-ink has no dark mode on this panel */
+      color-scheme:dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#17181a; --panel:#1f2023; --panel-line:#303236; color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+    padding-left:max(16px,env(safe-area-inset-left,0px));
+    padding-right:max(16px,env(safe-area-inset-right,0px));
+    padding-block:clamp(20px,4vw,48px);
+  }
+  .wrap{max-width:1040px;margin:0 auto;display:flex;gap:clamp(20px,4vw,44px);align-items:flex-start;flex-wrap:wrap;justify-content:center}
+
+  /* ---------- device ---------- */
+  .stage{flex:0 0 auto}
+  .device{
+    width:min(360px,86vw);aspect-ratio:1264/1680;background:#15150f;border-radius:26px;
+    padding:12px;border:1px solid #000;position:relative;
+  }
+  .screen{
+    width:100%;height:100%;background:var(--paper);border-radius:14px;overflow:hidden;
+    display:flex;flex-direction:column;color:var(--ink);
+    font-size:clamp(10px,2.6vw,12px);
+  }
+  .statusbar{display:flex;justify-content:space-between;align-items:center;
+    padding:10px 16px 6px;color:var(--ink-2);font-size:.82em;letter-spacing:.02em}
+  .statusbar .right{display:flex;gap:8px;align-items:center}
+  .dot{width:5px;height:5px;border-radius:50%;background:var(--ink-3)}
+
+  .greet{padding:6px 18px 2px}
+  .greet .day{color:var(--ink-3);text-transform:uppercase;letter-spacing:.14em;font-size:.74em;font-weight:600}
+  .greet h1{margin:2px 0 0;font-family:"Newsreader",Georgia,serif;font-weight:500;
+    font-size:1.9em;letter-spacing:-.01em;line-height:1.05}
+
+  /* continue-reading hero: hairline card, no shadow */
+  .hero{margin:14px 16px 4px;border:1px solid var(--line);border-radius:12px;background:#fff;
+    display:flex;gap:12px;padding:12px}
+  .cover{flex:0 0 46px;height:64px;border-radius:5px;border:1px solid var(--line);
+    background:linear-gradient(180deg,#ece7da,#ded8c6);position:relative;overflow:hidden}
+  .cover::after{content:"";position:absolute;left:7px;right:7px;top:14px;height:2px;background:var(--accent);
+    box-shadow:0 7px 0 var(--ink-3),0 13px 0 var(--ink-3)}
+  .hero .meta{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
+  .hero .label{color:var(--accent);font-size:.72em;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+  .hero .title{font-family:"Newsreader",Georgia,serif;font-size:1.12em;margin:3px 0 1px;line-height:1.15}
+  .hero .sub{color:var(--ink-3);font-size:.82em}
+  .progress{margin-top:7px;height:3px;background:var(--line);border-radius:2px;overflow:hidden}
+  .progress i{display:block;height:100%;width:62%;background:var(--accent)}
+
+  .section-label{margin:16px 20px 8px;color:var(--ink-3);font-size:.74em;font-weight:600;
+    letter-spacing:.14em;text-transform:uppercase}
+
+  /* app grid — flat glyph tiles, hairline, no gloss */
+  .grid{padding:0 16px;display:grid;grid-template-columns:repeat(4,1fr);gap:14px 10px}
+  .app{display:flex;flex-direction:column;align-items:center;gap:6px}
+  .ico{width:46px;height:46px;border-radius:12px;border:1px solid var(--line);background:#fff;
+    display:flex;align-items:center;justify-content:center;color:var(--ink)}
+  .ico svg{width:22px;height:22px}
+  .app span{font-size:.78em;color:var(--ink-2)}
+
+  .spacer{flex:1}
+
+  /* dock */
+  .dock{margin:0 14px 14px;border:1px solid var(--line);border-radius:14px;background:#fff;
+    display:flex;justify-content:space-around;padding:10px 6px}
+  .dock .ico{border:none;width:26px;height:26px;border-radius:0}
+
+  /* ---------- annotations ---------- */
+  .notes{flex:1 1 300px;min-width:min(300px,100%);max-width:420px}
+  .notes h2{font-family:"Newsreader",Georgia,serif;font-weight:500;font-size:1.5rem;margin:.2rem 0 .1rem;color:var(--ink)}
+  .notes .kicker{color:var(--accent);font-weight:700;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase}
+  .notes p.lead{color:var(--ink-2);font-size:.95rem;line-height:1.55;margin:.4rem 0 1.1rem}
+  .note{background:var(--panel);border:1px solid var(--panel-line);border-left:3px solid var(--accent);
+    border-radius:0 8px 8px 0;padding:11px 14px;margin-bottom:10px}
+  .note b{color:var(--ink);font-size:.9rem}
+  .note span{display:block;color:var(--ink-2);font-size:.86rem;line-height:1.5;margin-top:3px}
+  .foot{color:var(--ink-3);font-size:.78rem;margin-top:14px;line-height:1.5}
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]) .notes h2,
+    :root:not([data-theme="light"]) .note b{color:#ece9e0}
+    :root:not([data-theme="light"]) .notes p.lead,
+    :root:not([data-theme="light"]) .note span{color:#b7b4ab}
+  }
+  :root[data-theme="dark"] .notes h2,:root[data-theme="dark"] .note b{color:#ece9e0}
+  :root[data-theme="dark"] .notes p.lead,:root[data-theme="dark"] .note span{color:#b7b4ab}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap">
+
+<div class="wrap">
+  <div class="stage">
+    <div class="device" role="img" aria-label="Concept home screen for the Boox Go Color 7 Gen II">
+      <div class="screen">
+        <div class="statusbar">
+          <span>9:41</span>
+          <span class="right"><span>HD</span><span class="dot"></span><span>Wi-Fi</span><span class="dot"></span><span>78%</span></span>
+        </div>
+
+        <div class="greet">
+          <div class="day">Monday · 1 Dec</div>
+          <h1>Good morning.</h1>
+        </div>
+
+        <div class="hero">
+          <div class="cover" aria-hidden="true"></div>
+          <div class="meta">
+            <div class="label">Continue</div>
+            <div class="title">The Shadow of the Wind</div>
+            <div class="sub">Chapter 14 · 23 min left</div>
+            <div class="progress"><i></i></div>
+          </div>
+        </div>
+
+        <div class="section-label">Library</div>
+        <div class="grid">
+          <div class="app"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 5h16v14H4z"/><path d="M4 9h16"/></svg></div><span>Reader</span></div>
+          <div class="app"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 4v16M5 7l7-3 7 3"/><path d="M5 7v10l7 3 7-3V7"/></svg></div><span>Notes</span></div>
+          <div class="app"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></div><span>Pocket</span></div>
+          <div class="app"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 4h9l3 3v13H6z"/><path d="M9 11h6M9 15h6"/></svg></div><span>Docs</span></div>
+
+          <div class="app"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="5" width="16" height="15" rx="1"/><path d="M4 9h16M8 3v4M16 3v4"/></svg></div><span>Daily</span></div>
+          <div class="app"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/></svg></div><span>Highlights</span></div>
+          <div class="app"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4-4"/></svg></div><span>Search</span></div>
+          <div class="app"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></div><span>Settings</span></div>
+        </div>
+
+        <div class="spacer"></div>
+
+        <div class="dock" aria-label="Dock">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 5h16v14H4z"/><path d="M4 9h16"/></svg></div>
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 4v16M5 7l7-3 7 3"/></svg></div>
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></div>
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h16M4 12h16M4 17h16"/></svg></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <div class="kicker">Concept · no root required</div>
+    <h2>Paper Home</h2>
+    <p class="lead">Apple's <em>calm</em>, not Apple's <em>surface</em>. Every choice below is picked to survive a 150‑ppi Kaleido 3 color layer instead of fighting it.</p>
+
+    <div class="note"><b>Hairlines, never shadows</b><span>Drop shadows turn to grey mud on e‑ink. A 1px border separates objects cleanly at any refresh mode.</span></div>
+    <div class="note"><b>One muted accent (sage)</b><span>Saturated color bands and washes out on Kaleido. A single desaturated hue reads as intentional and stays legible.</span></div>
+    <div class="note"><b>Serif display + clean sans</b><span>Print-grade typography is what e‑ink does best — it's the main lever for the "expensive" feel, costing zero performance.</span></div>
+    <div class="note"><b>Whitespace does the work</b><span>Generous margins give the Apple hierarchy without gradients, blur, or motion the panel can't render.</span></div>
+    <div class="note"><b>HD badge in the status bar</b><span>Surfacing the BSR refresh mode turns a hidden setting into a one-tap control — useful, not just pretty.</span></div>
+
+    <p class="foot">Built to the Go Color 7's ≈3:4 ratio. Reproducible today with a sideloaded launcher (KISS/Niagara) + a mono icon pack — no bootloader unlock, fully reversible.</p>
+  </div>
+</div>
