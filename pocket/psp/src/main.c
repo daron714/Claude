@@ -99,6 +99,7 @@ static int remote_flash = -1; static Uint32 remote_flash_until;
 static int remote_ok = 1;
 
 static char bridge_status[200] = "Not checked yet";
+static int bridge_setup;          /* 0 while config.txt still has the example token */
 static int bridge_ok = -1;
 
 static enum { IN_NONE, IN_TODO, IN_CLAUDE } input_target = IN_NONE;
@@ -444,7 +445,7 @@ static void draw_home(void) {
         text_draw(F_HEAD, today.temp, 290, 36, WHITE);
         text_draw(F_BODY, today.cond, 290, 66, DIM);
         text_draw_right(F_SMALL, today.hilo, 452, 42, FAINT);
-    } else text_draw(F_BODY, today.err[0] ? "Bridge offline" : "Loading weather…", 290, 52, DIM);
+    } else text_draw(F_BODY, !bridge_setup ? "Bridge not set up" : today.err[0] ? "Bridge offline" : "Loading weather…", 290, 52, DIM);
 
     fill_rrect(276, 106, 188, 72, 16, GLASS); stroke_rrect(276, 106, 188, 72, 16, EDGE);
     text_draw(F_SMALL, "UP NEXT", 290, 115, FAINT);
@@ -1483,6 +1484,7 @@ static void update_settings(void) {
 
 /* ---------- results from the bridge ---------- */
 static const char *err_text(int status) {
+    if (!bridge_setup) return "Bridge not set up yet (see INSTALL.md)";
     if (status == -1) return net_state() == 2 ? "Can't reach the bridge" : "Wi-Fi is off";
     if (status == 401) return "Token mismatch (check config.txt)";
     return NULL;
@@ -1577,7 +1579,9 @@ int main(int argc, char *argv[]) {
 #endif
 
     jobs_start();
-    if (net_modules_load() == 0) net_connect_async();
+    /* Games and Music work offline; only use Wi-Fi once the bridge is set up */
+    bridge_setup = strcmp(g_cfg.token, "change-me") != 0 && g_cfg.token[0];
+    if (net_modules_load() == 0 && bridge_setup) net_connect_async();
 
     int running = 1, fetched_once = 0;
     while (running) {
