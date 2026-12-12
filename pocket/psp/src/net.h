@@ -17,6 +17,7 @@ int  net_modules_load(void);
 void net_connect_async(void);   /* starts connecting in background */
 int  net_state(void);           /* 0 = off, 1 = connecting, 2 = connected, -1 = failed */
 const char *net_ip(void);
+void net_watch(void);          /* call every frame: reconnects if Wi-Fi dropped */
 
 /* Jobs: requests to the bridge, done on a worker thread. */
 typedef struct {

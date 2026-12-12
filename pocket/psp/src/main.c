@@ -380,10 +380,10 @@ static void draw_game_art(Game *g, int x, int y, int w, int h) {
 static char launch_msg[200], launch_sub[200];
 static Game *launch_pending;
 static const char *launch_core, *launch_argv0;
-static int launch_frames, launch_blocked;
+static int launch_frames, launch_blocked, launch_nosave;
 
 static void start_game(Game *g) {
-    launch_core = launch_argv0 = NULL; launch_blocked = 0; launch_sub[0] = 0;
+    launch_core = launch_argv0 = NULL; launch_blocked = 0; launch_nosave = 0; launch_sub[0] = 0;
     launch_frames = 0;
     if (g->kind == K_ROM) {
         Game *fb;
@@ -392,7 +392,8 @@ static void start_game(Game *g) {
         } else if (fb) {
             snprintf(launch_msg, sizeof launch_msg, "Opening %s…", fb->title);
             snprintf(launch_sub, sizeof launch_sub, "Pick \"%s\" from its menu.", g->title);
-            save_recent(g);
+            save_recent(g);          /* remember the ROM, not the emulator */
+            launch_nosave = 1;
             g = fb;
         } else {
             launch_blocked = 1;
@@ -418,7 +419,7 @@ static void draw_launch_overlay(void) {
     /* draw the message for a couple of frames, then hand over to ARK */
     if (++launch_frames == 3) {
         int r;
-        save_recent(launch_pending);
+        if (!launch_nosave) save_recent(launch_pending);
         if (launch_pending->kind == K_ROM && launch_core) r = launch_rom(launch_core, launch_argv0, launch_pending->path);
         else r = launch_game(launch_pending);
         if (r < 0) { snprintf(launch_msg, sizeof launch_msg, "Couldn't start that. Press ○."); launch_sub[0] = 0; }
@@ -1594,6 +1595,7 @@ int main(int argc, char *argv[]) {
            an empty burst means the keyboard was cancelled. */
         if (input_target != IN_NONE && (got_text || !SDL_IsTextInputActive())) commit_input();
 
+        net_watch();
         if (!fetched_once && net_state() == 2) { fetch_today(); fetched_once = 1; }
 
         Result r;

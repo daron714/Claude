@@ -16,6 +16,11 @@ JSON parser.
 
 from __future__ import annotations
 
+import sys
+
+if sys.version_info < (3, 11):
+    sys.exit("Pocket's bridge needs Python 3.11 or newer (you have %d.%d)." % sys.version_info[:2])
+
 import datetime as dt
 import json
 import logging
@@ -33,9 +38,16 @@ import anthropic
 from spotify import Spotify, SpotifyError
 
 HERE = Path(__file__).resolve().parent
-CFG = tomllib.loads((HERE / "config.toml").read_text())
+if not (HERE / "config.toml").exists():
+    sys.exit("No config.toml yet. Run:  python3 setup.py")
+try:
+    CFG = tomllib.loads((HERE / "config.toml").read_text())
+except tomllib.TOMLDecodeError as e:
+    sys.exit(f"config.toml has a mistake: {e}")
 TZ = ZoneInfo(CFG.get("timezone", "America/Los_Angeles"))
-TOKEN = CFG["token"]
+TOKEN = CFG.get("token", "")
+if TOKEN in ("", "change-me"):
+    sys.exit('config.toml still has the example token. Run  python3 setup.py  (or set token = "<something long and random>").')
 log = logging.getLogger("pocket")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
@@ -79,8 +91,16 @@ def ask_claude(text: str) -> str:
             return "The bridge can't reach Anthropic. Check its internet connection."
         except anthropic.APIStatusError as e:
             history.pop()
-            log.exception("Claude API error")
+            log.warning("Claude API error %s: %s", e.status_code, e.message)
             return f"Claude API error {e.status_code}."
+        except TypeError as e:                     # no API key and no `ant auth login` profile
+            history.pop()
+            log.warning("Claude: %s", e)
+            return "The bridge isn't signed in to Claude. On the bridge run: ant auth login (or set ANTHROPIC_API_KEY)."
+        except Exception as e:  # noqa: BLE001 - never leave the PSP waiting on a crashed request
+            history.pop()
+            log.exception("Claude request failed")
+            return f"Something went wrong on the bridge ({type(e).__name__})."
 
         if resp.stop_reason == "refusal":
             history.pop()
@@ -204,8 +224,8 @@ def weather() -> str | None:
                 f"H {round(day['temperature_2m_max'][0])}°  L {round(day['temperature_2m_min'][0])}°")
     try:
         return cached("weather", 600, fetch)
-    except Exception:
-        log.exception("weather failed")
+    except Exception as e:  # noqa: BLE001
+        log.warning("weather failed: %s", e)
         return None
 
 
@@ -235,8 +255,8 @@ def events() -> list[str]:
         return [line for _, line in sorted(out)]
     try:
         return cached("events", 300, fetch)
-    except Exception:
-        log.exception("calendar failed")
+    except Exception as e:  # noqa: BLE001
+        log.warning("calendar failed: %s", e)
         return []
 
 
@@ -389,6 +409,71 @@ class Handler(BaseHTTPRequestHandler):
         log.info("%s %s", self.address_string(), fmt % args)
 
 
+def check() -> None:
+    """Test each piece and say plainly what works."""
+    ok = "  \u2713 "
+    bad = "  \u2717 "
+    print("Pocket bridge check\n")
+    import socket
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("10.255.255.255", 1)); ip = s.getsockname()[0]
+    except OSError:
+        ip = "?"
+    finally:
+        s.close()
+    print(f"{ok}Config loaded. The PSP's config.txt should say bridge={ip} port={CFG.get('port', 8765)}")
+    try:
+        claude.models.retrieve(MODEL)
+        print(f"{ok}Claude: signed in, {MODEL} available")
+    except (anthropic.AuthenticationError, TypeError):
+        print(f"{bad}Claude: not signed in. Run  ant auth login  or set ANTHROPIC_API_KEY")
+    except Exception as e:  # noqa: BLE001
+        print(f"{bad}Claude: {type(e).__name__}: {e}")
+    w = weather()
+    print(f"{ok}Weather: {w}" if w else f"{bad}Weather: couldn't fetch (check internet and [location])")
+    if CFG.get("calendar_ics_url"):
+        try:
+            with urllib.request.urlopen(CFG["calendar_ics_url"], timeout=10) as r:
+                good = b"BEGIN:VCALENDAR" in r.read(4096)
+        except Exception:  # noqa: BLE001
+            good = False
+        print(f"{ok}Calendar: {len(events())} event(s) left today" if good
+              else f"{bad}Calendar: couldn't read the iCal address (use the *secret* address)")
+    else:
+        print("  - Calendar: not set up (optional)")
+    if TV.get("ip"):
+        try:
+            r = _adb("connect", TV_ADDR, timeout=6)
+            out = (r.stdout + r.stderr).strip()
+            print(f"{ok}TV: {out}" if "connected" in out and "fail" not in out.lower() and "unable" not in out.lower()
+                  else f"{bad}TV: {out or 'no answer'} (is network debugging on? accept the prompt on the TV)")
+        except FileNotFoundError:
+            print(f"{bad}TV: adb isn't installed (see README step 2)")
+        except subprocess.TimeoutExpired:
+            print(f"{bad}TV: no answer from {TV_ADDR}")
+    else:
+        print("  - TV: not set up (optional)")
+    if not spotify.configured:
+        print("  - Spotify: not set up (optional)")
+    elif not spotify.linked:
+        print(f"{bad}Spotify: app keys set, but not signed in. Run  python3 bridge.py spotify-login")
+    else:
+        try:
+            spotify.now()
+            print(f"{ok}Spotify: signed in")
+        except SpotifyError as e:
+            print(f"{ok}Spotify: signed in ({e})" if e.status == 409 else f"{bad}Spotify: {e}")
+    if CFG.get("whisper_model"):
+        try:
+            import faster_whisper  # noqa: F401
+            print(f"{ok}Voice: faster-whisper installed")
+        except ImportError:
+            print(f"{bad}Voice: whisper_model is set but faster-whisper isn't installed")
+    else:
+        print("  - Voice (hold to talk): not set up (optional)")
+
+
 def main() -> None:
     host, port = CFG.get("host", "0.0.0.0"), int(CFG.get("port", 8765))
     if TV.get("ip"):
@@ -396,13 +481,22 @@ def main() -> None:
             _adb("connect", TV_ADDR)
         except FileNotFoundError:
             log.warning("adb not found: TV remote will not work")
-    log.info("Pocket bridge on http://%s:%d", host, port)
-    ThreadingHTTPServer((host, port), Handler).serve_forever()
+    try:
+        server = ThreadingHTTPServer((host, port), Handler)
+    except OSError as e:
+        sys.exit(f"Can't listen on port {port}: {e}. Is the bridge already running?")
+    log.info("Pocket bridge on http://%s:%d  (Ctrl+C to stop)", host, port)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
 
 
 if __name__ == "__main__":
     import sys
     if len(sys.argv) > 1 and sys.argv[1] == "spotify-login":
         spotify.login()
+    elif len(sys.argv) > 1 and sys.argv[1] == "check":
+        check()
     else:
         main()

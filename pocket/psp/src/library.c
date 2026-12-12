@@ -447,7 +447,7 @@ static void cache_load(void) {
         e->id = strdup(fld[3]); e->path = strdup(fld[4]); e->title = strdup(fld[5]);
     }
     fclose(f);
-    qsort(cache, ncache, sizeof *cache, cmp_cache);
+    if (ncache > 1) qsort(cache, ncache, sizeof *cache, cmp_cache);
 }
 static const CacheEnt *cache_find(const char *src, long size) {
     if (!ncache) return NULL;

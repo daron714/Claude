@@ -5,3 +5,4 @@ bridge/spotify_token.json
 bridge/reminders.json
 bridge/.venv/
 __pycache__/
+bridge.env

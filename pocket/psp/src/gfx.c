@@ -30,7 +30,7 @@ static Uint32 hash_str(const char *s) {
 
 static CacheEntry *cache_get(FontId f, const char *s, Rgba c, int wrap) {
     Uint32 h = hash_str(s);
-    Uint32 col = (c.r << 24) | (c.g << 16) | (c.b << 8) | c.a;
+    Uint32 col = ((Uint32)c.r << 24) | ((Uint32)c.g << 16) | ((Uint32)c.b << 8) | c.a;
     int i, victim = 0;
     frame_tick++;
     for (i = 0; i < CACHE_N; i++) {

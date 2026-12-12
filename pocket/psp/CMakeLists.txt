@@ -29,5 +29,6 @@ if(PSP)
         PREVIEW_PATH NULL
         TITLE "Pocket"
         VERSION 01.00
+        MEMSIZE 1               # use all of the PSP-2000/3000's 64 MB, not the 32 MB default
     )
 endif()

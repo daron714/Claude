@@ -59,6 +59,20 @@ int main(int argc, char **argv) {
     CHECK(!library_rom_launcher(C_MD, &core, &argv0, &fb) && !fb, "Genesis: no core, no emulator -> not playable");
     CHECK(library_rom_launcher(C_ARCADE, &core, &argv0, &fb) && !strcmp(core, "ms0:/PSP/GAME/FBA/EBOOT.PBP"), "emu.arcade override from config.txt");
 
+    /* the empty folders shipped in Pocket-PSP.zip must each land on the right shelf */
+    static const struct { const char *dir; int c; } SHIPPED[] = {
+        { "NES", C_NES }, { "SNES", C_SNES }, { "N64", C_N64 }, { "Game Boy", C_GB }, { "Game Boy Color", C_GBC },
+        { "Game Boy Advance", C_GBA }, { "Genesis", C_MD }, { "Master System", C_SMS }, { "Game Gear", C_GG },
+        { "TurboGrafx-16", C_PCE }, { "Neo Geo Pocket", C_NGP }, { "WonderSwan", C_WS }, { "Atari 2600", C_A2600 },
+        { "Atari 7800", C_A7800 }, { "Atari Lynx", C_LYNX }, { "Arcade", C_ARCADE },
+    };
+    int all = 1;
+    for (size_t i = 0; i < sizeof SHIPPED / sizeof *SHIPPED; i++) {
+        char p[128]; snprintf(p, sizeof p, "ms0:/ROMS/%s/game.zip", SHIPPED[i].dir);
+        if (rom_console(p) != SHIPPED[i].c) { printf("      %s -> %d\n", SHIPPED[i].dir, rom_console(p)); all = 0; }
+    }
+    CHECK(all, "every ROMS/<console> folder in the release zip maps to its console");
+
     char t[96];
     rom_title("Legend of Thing, The (USA) (Rev 1) [!].sfc", t, sizeof t);
     CHECK(!strcmp(t, "Legend of Thing, The"), "rom_title strips tags");

@@ -50,30 +50,15 @@ So the PSP only draws the screens and sends button presses. The bridge does ever
 
   If one misbehaves, tell me what the screen shows.
 
-## 1. Set up the bridge (do this first)
+## Install
 
-You need a computer that stays on at home: a Mac, PC or Raspberry Pi, running Python 3.11 or newer.
+**Follow [INSTALL.md](INSTALL.md).** It's one checklist covering the bridge, the PSP, your games and making Pocket the home screen, with a check at the end of each part. In short:
 
-1. **Install it.**
-   ```bash
-   cd pocket/bridge
-   python3 -m venv .venv && source .venv/bin/activate
-   pip install -r requirements.txt
-   cp config.example.toml config.toml
-   ```
-2. **Edit `config.toml`:**
-   - Set a long random `token`. Generate one with `python3 -c "import secrets; print(secrets.token_urlsafe(16))"`.
-   - Set your latitude and longitude for weather.
-   - Optional: your Google Calendar's **secret iCal address**. Find it in Google Calendar under Settings → your calendar → Integrate calendar.
-3. **Give it Claude access.** This uses the **Anthropic API**, which is separate from a claude.ai subscription and billed per use.
-   - Easiest: run `ant auth login` to sign in with a Claude Console account.
-   - Or: create an API key at console.anthropic.com and run `export ANTHROPIC_API_KEY=...`.
-   - It uses Claude Opus 5.5 at low effort to keep replies fast, with automatic fallback to another model if a request is declined. A typical short exchange costs a fraction of a cent.
-4. **Give the bridge a fixed IP address.** In your router, set up a "DHCP reservation" for it, so the PSP can always find it.
-5. **Run it:** `python bridge.py`.
-6. **Optional, voice:** run `pip install faster-whisper numpy`. Speech-to-text then runs on the bridge itself, with no extra service or cost.
+1. On your computer, in `bridge/`: install the requirements, run `python3 setup.py`, then `python3 bridge.py check` and `python3 bridge.py`.
+2. Unzip `Pocket-PSP.zip` onto the memory stick and let setup.py write `config.txt`.
+3. Load ARK-4 and open Pocket from Game → Memory Stick.
 
-## 2. Connect the TCL TV
+## Connect the TCL TV
 
 TCL frame TVs run Google TV, and the bridge controls them over network ADB.
 
@@ -90,42 +75,6 @@ If your TV only offers **Wireless debugging** with a pairing code, pair once fro
 **Known limits:**
 - **Power turns the TV off but may not turn it back on.** Once the TV is asleep, network ADB usually goes with it.
 - **Art Mode has no button yet.** There's no public ADB command for it; finding it means testing on your specific TV.
-
-## 3. Install on the PSP
-
-1. **Set up Wi-Fi on the PSP.** Go to Settings → Network Settings → Infrastructure Mode and save your home network.
-   - The PSP needs a **2.4 GHz** network using **WPA2 / "WPA-PSK (AES)"**. It can't use WPA3 or 5 GHz.
-   - If your router mixes those, create a guest 2.4 GHz network just for the PSP.
-2. Copy `dist/PSP/` to the root of your memory stick, merging with the `PSP` folder that's already there.
-3. On the memory stick, edit `PSP/GAME/Pocket/config.txt`:
-   - Set `bridge=` to the bridge's IP address.
-   - Set `token=` to the same token as `config.toml`.
-4. **Load ARK-4** (your setup is "Live", so do this after every full power-off). Then open Game → Memory Stick → **Pocket**.
-
-## 4. Make Pocket your home screen (replaces the XMB)
-
-ARK-4 has a built-in "custom launcher" mode for exactly this. Once it's on:
-- Loading ARK opens Pocket instead of the XMB.
-- Quitting any game (HOME → Quit) brings you back to Pocket.
-
-Do steps 1 and 2 first. **Once Pocket replaces the XMB, the PSP's own Settings (including Network Settings) are hidden.**
-
-1. Confirm Pocket works normally from Game → Memory Stick, including Wi-Fi.
-2. On the memory stick, open `PSP/SAVEDATA/ARK_01234/` (ARK-4's folder).
-3. **Back up** the `VBOOT.PBP` that's there (ARK's own menu) by renaming it to `VBOOT_ARK.PBP`.
-4. Copy `PSP/GAME/Pocket/EBOOT.PBP` into that folder and rename the copy to `VBOOT.PBP`.
-5. Open `SETTINGS.TXT` in the same folder, change `always, launcher, off` to `always, launcher, on`, and save.
-6. Run the ARK loader as usual. Pocket now starts instead of the XMB.
-
-Pocket's own files (fonts, `config.txt`) still live in `PSP/GAME/Pocket/`; keep that folder. Settings shows **"Home screen: Pocket replaces the XMB"** when this mode is active.
-
-**Getting back to the original PSP menu:**
-1. In Pocket, go to Settings and press □ (**ARK Recovery**).
-2. Turn off **Autoboot Launcher**.
-
-Or set `SETTINGS.TXT` back to `off`. If anything ever goes wrong, put the backed-up `VBOOT_ARK.PBP` back as `VBOOT.PBP`.
-
-**After updating Pocket**, copy the new `EBOOT.PBP` to `VBOOT.PBP` again.
 
 ## Your games
 
@@ -273,6 +222,8 @@ Code layout:
 - `psp/src/gfx.c`: text and drawing
 - `psp/src/net.c`: Wi-Fi, HTTP, the background request worker and the mic
 - `bridge/bridge.py`: the bridge; `bridge/spotify.py`: Spotify sign-in and controls; `bridge/hotspot.sh`: the PSP Wi-Fi network
+
+Release zips: `./make_release.sh` builds `release/Pocket-PSP.zip` and `release/Pocket-Bridge.zip`.
 
 Tests: `psp/tests/run_tests.sh` builds fake game and music files and checks both scanners on a desktop. `python -m unittest discover bridge/tests` tests the Spotify code.
 

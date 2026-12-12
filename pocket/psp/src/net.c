@@ -10,6 +10,10 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <unistd.h>
+#include <fcntl.h>
+#include <errno.h>
+#include <sys/select.h>
+#include <sys/time.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -77,6 +81,27 @@ void net_connect_async(void) {
     if (t) SDL_DetachThread(t);
 }
 int net_state(void) { return s_state; }
+
+/* Notice when Wi-Fi drops (sleep mode, walking out of range) and reconnect. */
+void net_watch(void) {
+    static Uint32 next;
+    Uint32 now = SDL_GetTicks();
+    if (now < next) return;
+    next = now + 4000;
+    if (s_state != 2) return;
+    int st;
+    if (sceNetApctlGetState(&st) == 0 && st != PSP_NET_APCTL_STATE_GOT_IP) {
+        s_state = 0;
+        net_connect_async();
+    }
+}
+
+/* Wait until fd is readable (or writable) for up to ms milliseconds. */
+static int wait_fd(int fd, int for_write, int ms) {
+    fd_set fs; FD_ZERO(&fs); FD_SET(fd, &fs);
+    struct timeval tv = { ms / 1000, (ms % 1000) * 1000 };
+    return select(fd + 1, for_write ? NULL : &fs, for_write ? &fs : NULL, NULL, &tv);
+}
 const char *net_ip(void) { return s_ip; }
 
 /* ---------- HTTP (plain, LAN only) ---------- */
@@ -100,7 +125,18 @@ static int http(const char *method, const char *path, const void *body, int blen
     a.sin_family = AF_INET;
     a.sin_port = htons(g_cfg.port);
     a.sin_addr.s_addr = inet_addr(g_cfg.host);
-    if (connect(fd, (struct sockaddr *)&a, sizeof a) < 0) { close(fd); return -1; }
+    /* connect with a 3 s limit, so a switched-off bridge can't freeze every request behind it */
+    int fl = fcntl(fd, F_GETFL, 0);
+    fcntl(fd, F_SETFL, fl | O_NONBLOCK);
+    if (connect(fd, (struct sockaddr *)&a, sizeof a) < 0) {
+        if (wait_fd(fd, 1, 3000) <= 0) { close(fd); return -1; }
+        int err = 0; socklen_t el = sizeof err;
+        if (getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &el) < 0 || err) { close(fd); return -1; }
+    }
+    fcntl(fd, F_SETFL, fl & ~O_NONBLOCK);
+    /* Claude can take a while to think; everything else should answer quickly */
+    int limit_ms = strncmp(path, "/claude", 7) == 0 ? 90000 : 12000;
+    Uint32 deadline = SDL_GetTicks() + limit_ms;
 
     char hdr[512];
     int hl = snprintf(hdr, sizeof hdr,
@@ -111,7 +147,10 @@ static int http(const char *method, const char *path, const void *body, int blen
 
     int cap = 8192, n = 0;
     char *buf = malloc(cap);
+    if (!buf) { close(fd); return -1; }
     for (;;) {
+        int left = (int)(deadline - SDL_GetTicks());
+        if (left <= 0 || wait_fd(fd, 0, left) <= 0) { n = 0; break; }      /* timed out */
         if (n + 2048 > cap) { cap *= 2; char *nb = realloc(buf, cap); if (!nb) break; buf = nb; }
         int k = recv(fd, buf + n, cap - n - 1, 0);
         if (k <= 0) break;
