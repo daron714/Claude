@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs the library scanner tests on a desktop (needs SDL2 dev, zlib, and: pip install pycdlib pillow).
+# Runs the library scanner tests on a desktop (needs SDL2 dev, zlib, and: pip install pycdlib pillow lameenc mutagen).
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 TMP=$(mktemp -d)
@@ -7,3 +7,9 @@ python3 "$HERE/make_fixtures.py" "$TMP/ms0" > /dev/null
 cc -O1 -Wno-format-truncation -I"$HERE/../src" $(pkg-config --cflags sdl2) -o "$TMP/test_library" \
    "$HERE/test_library.c" "$HERE/../src/library.c" $(pkg-config --libs sdl2) -lz
 "$TMP/test_library" "$TMP/ms0/"
+
+# Music library
+python3 "$HERE/make_music_fixtures.py" "$TMP/ms0" > /dev/null
+cc -O1 -Wno-format-truncation -I"$HERE/../src" $(pkg-config --cflags sdl2 SDL2_mixer) -o "$TMP/test_music" \
+   "$HERE/test_music.c" "$HERE/../src/music.c" $(pkg-config --libs sdl2 SDL2_mixer)
+"$TMP/test_music" "$TMP/ms0"

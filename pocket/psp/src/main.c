@@ -17,18 +17,19 @@
 #include "net.h"
 #include "library.h"
 #include "launch.h"
+#include "music.h"
 #include <SDL_image.h>
 
 /* Module info and main-thread attributes come from SDL2main. */
 PSP_HEAP_SIZE_KB(-1024);
 
-enum { T_TODAY = 1, T_TODO, T_TV, T_ASK, T_VOICE, T_PING, T_RESET };
-enum { S_HOME, S_TODAY, S_REMOTE, S_CLAUDE, S_SETTINGS, S_GAMES };
+enum { T_TODAY = 1, T_TODO, T_TV, T_ASK, T_VOICE, T_PING, T_RESET, T_SP_NOW, T_SP_CMD, T_SP_ART, T_SP_LIST };
+enum { S_HOME, S_TODAY, S_REMOTE, S_CLAUDE, S_SETTINGS, S_GAMES, S_MUSIC };
 /* app ids (icon index) and the dock order */
-enum { A_TODAY, A_REMOTE, A_CLAUDE, A_SETTINGS, A_GAMES };
-static const int DOCK[] = { A_GAMES, A_TODAY, A_REMOTE, A_CLAUDE, A_SETTINGS };
-static const int APP_SCREEN[] = { S_TODAY, S_REMOTE, S_CLAUDE, S_SETTINGS, S_GAMES };
-#define NDOCK 5
+enum { A_TODAY, A_REMOTE, A_CLAUDE, A_SETTINGS, A_GAMES, A_MUSIC };
+static const int DOCK[] = { A_GAMES, A_MUSIC, A_TODAY, A_REMOTE, A_CLAUDE, A_SETTINGS };
+static const int APP_SCREEN[] = { S_TODAY, S_REMOTE, S_CLAUDE, S_SETTINGS, S_GAMES, S_MUSIC };
+#define NDOCK 6
 
 static char data_dir[160] = "";      /* where assets/, config.txt and recent.txt live */
 static char ark_dir[160] = "ms0:/PSP/SAVEDATA/ARK_01234/";
@@ -154,6 +155,22 @@ static void draw_status_bar(int show_time) {
     char clk[16]; fmt_clock(clk, sizeof clk, &t);
     if (show_time) text_draw(F_BODY_B, clk, 14, 4, WHITE);
 
+    /* now playing (local music keeps going while you use other apps) */
+    int ti = music_current();
+    if (ti >= 0 && music_playing()) {
+        Track *tr = music_track(ti);
+        char line[160], fit[160];
+        snprintf(line, sizeof line, "%s · %s", tr->title, tr->artist);
+        text_fit(F_SMALL, line, 200, fit, sizeof fit);
+        int w = text_width(F_SMALL, fit);
+        int x = 240 - (w + 16) / 2;
+        for (int i = 0; i < 3; i++) {
+            int bh = 3 + (int)(6 * fabsf(sinf(SDL_GetTicks() / 160.f + i * 1.3f)));
+            fill_rect(x + i * 4, 14 - bh, 3, bh, rgba(255, 55, 95, 255));
+        }
+        text_draw(F_SMALL, fit, x + 16, 4, DIM);
+    }
+
     /* battery */
     int pct = scePowerGetBatteryLifePercent();
     if (pct < 0) pct = 100;
@@ -214,6 +231,16 @@ static void draw_icon(int idx, int x, int y, int s) {
         fill_circle(cx, cy, s / 4, rgba(58, 58, 60, 255));
         fill_circle(cx, cy, s / 9, rgba(142, 142, 147, 255));
         break;
+    case 5: /* Music */
+        fill_rrect(x, y, s, s, r, rgba(255, 55, 95, 255));
+        fill_rrect(x, y + s / 2, s, s / 2, r, rgba(250, 45, 120, 255));
+        fill_rect(x, y + s / 2, s, s / 4, rgba(250, 45, 120, 255));
+        fill_circle(cx - s / 8, cy + s / 7, s / 9 + 1, WHITE);
+        fill_circle(cx + s / 5, cy + s / 10, s / 9 + 1, WHITE);
+        thick_line(cx - s / 8 + s / 9, cy + s / 7, cx - s / 8 + s / 9, cy - s / 4, 2, WHITE);
+        thick_line(cx + s / 5 + s / 9, cy + s / 10, cx + s / 5 + s / 9, cy - s / 3 + 2, 2, WHITE);
+        thick_line(cx - s / 8 + s / 9, cy - s / 4, cx + s / 5 + s / 9, cy - s / 3 + 2, 3, WHITE);
+        break;
     case 4: /* Games */
         fill_rrect(x, y, s, s, r, rgba(94, 92, 230, 255));
         fill_rrect(x + s / 8, cy - s / 6, s - s / 4, s / 3 + 2, s / 6, rgba(255, 255, 255, 240));
@@ -225,7 +252,7 @@ static void draw_icon(int idx, int x, int y, int s) {
     }
 }
 
-static const char *APP_NAMES[] = { "Today", "Remote", "Claude", "Settings", "Games" };
+static const char *APP_NAMES[] = { "Today", "Remote", "Claude", "Settings", "Games", "Music" };
 
 /* ---------- game library glue ---------- */
 static char recent_path[256];
@@ -312,7 +339,7 @@ static void draw_home(void) {
     /* dock */
     fill_rrect(40, 192, 400, 74, 22, GLASS); stroke_rrect(40, 192, 400, 74, 22, EDGE);
     for (int i = 0; i < NDOCK; i++) {
-        int s = 44, cx = 80 + i * 80, y = 201;
+        int s = 42, cx = 74 + i * 66, y = 202;
         if (i == home_focus) {
             y -= 3;
             fill_rrect(cx - s / 2 - 4, y - 4, s + 8, s + 8, 15, rgba(255, 255, 255, 60));
@@ -688,6 +715,420 @@ static void update_games(void) {
     if (P(CROSS) && tab_n) start_game(library_get(tab_list[*sel]));
 }
 
+/* ---------- MUSIC ---------- */
+#define PINK rgba(255, 55, 95, 255)
+enum { MV_ALBUMS, MV_ALBUM, MV_NOW };
+static int m_tab;                    /* 0 = On this PSP, 1 = Spotify */
+static int m_view = MV_ALBUMS, m_album_sel, m_track_sel, m_track_scroll;
+static float m_scroll;
+
+/* Album art -> small texture (PSP textures must be <= 512px, so scale down). */
+static SDL_Texture *tex_from_image(const unsigned char *bytes, int len, int size) {
+    SDL_Surface *img = IMG_Load_RW(SDL_RWFromConstMem(bytes, len), 1);
+    if (!img) return NULL;
+    SDL_Surface *dst = SDL_CreateRGBSurfaceWithFormat(0, size, size, 32, SDL_PIXELFORMAT_ABGR8888);
+    SDL_Texture *t = NULL;
+    SDL_Surface *src = dst ? SDL_ConvertSurfaceFormat(img, SDL_PIXELFORMAT_ABGR8888, 0) : NULL;
+    if (src) {
+        /* area-average downscale: each output pixel is the mean of the source pixels it covers */
+        const Uint8 *sp = src->pixels; Uint8 *dp = dst->pixels;
+        for (int y = 0; y < size; y++) {
+            int y0 = y * src->h / size, y1 = (y + 1) * src->h / size; if (y1 <= y0) y1 = y0 + 1;
+            for (int x = 0; x < size; x++) {
+                int x0 = x * src->w / size, x1 = (x + 1) * src->w / size; if (x1 <= x0) x1 = x0 + 1;
+                unsigned acc[4] = { 0, 0, 0, 0 }, n = 0;
+                for (int yy = y0; yy < y1; yy++) {
+                    const Uint8 *row = sp + yy * src->pitch + x0 * 4;
+                    for (int xx = x0; xx < x1; xx++, row += 4) { acc[0] += row[0]; acc[1] += row[1]; acc[2] += row[2]; acc[3] += row[3]; n++; }
+                }
+                Uint8 *o = dp + y * dst->pitch + x * 4;
+                for (int c = 0; c < 4; c++) o[c] = (Uint8)(acc[c] / n);
+            }
+        }
+        SDL_FreeSurface(src);
+        t = SDL_CreateTextureFromSurface(g_ren, dst);
+    }
+    if (dst) SDL_FreeSurface(dst);
+    SDL_FreeSurface(img);
+    return t;
+}
+
+static int art_budget;   /* decode at most one cover per frame to keep scrolling smooth */
+static SDL_Texture *album_tex(Album *a) {
+    if (a->tex || art_budget <= 0) return (SDL_Texture *)a->tex;
+    if (music_album_art(a)) {
+        art_budget--;
+        a->tex = tex_from_image(a->art, a->art_len, 160);
+        free(a->art); a->art = NULL; a->art_len = 0;      /* keep memory low; reload if needed */
+        if (!a->tex) a->art_state = -1;
+    }
+    return (SDL_Texture *)a->tex;
+}
+
+static void draw_note(int cx, int cy, int s, Rgba c) {
+    fill_circle(cx - s / 4, cy + s / 4, s / 6 + 1, c);
+    thick_line(cx - s / 4 + s / 6, cy + s / 4, cx - s / 4 + s / 6, cy - s / 3, 2, c);
+    thick_line(cx - s / 4 + s / 6, cy - s / 3, cx + s / 4, cy - s / 5, 2, c);
+}
+
+static void draw_art(SDL_Texture *t, int x, int y, int s) {
+    if (t) { SDL_Rect d = { x, y, s, s }; SDL_RenderCopy(g_ren, t, NULL, &d); return; }
+    fill_rrect(x, y, s, s, s / 10, rgba(70, 70, 82, 255));
+    draw_note(x + s / 2, y + s / 2, s / 2, rgba(255, 255, 255, 120));
+}
+
+static void fmt_time(char *o, int n, double sec) {
+    if (sec < 0) sec = 0;
+    int t = (int)sec; snprintf(o, n, "%d:%02d", t / 60, t % 60);
+}
+
+/* animated "now playing" bars */
+static void eq_bars(int x, int y, int h, Rgba c, int moving) {
+    for (int i = 0; i < 3; i++) {
+        float ph = moving ? fabsf(sinf(SDL_GetTicks() / 160.f + i * 1.3f)) : 0.4f;
+        int bh = 3 + (int)((h - 3) * ph);
+        fill_rect(x + i * 4, y + h - bh, 3, bh, c);
+    }
+}
+
+/* Shared transport-controls row. playing toggles the play/pause glyph. */
+static void draw_transport(int cx, int y, int playing) {
+    Rgba w = WHITE;
+    /* previous */
+    fill_rect(cx - 74, y - 7, 3, 14, w);
+    thick_line(cx - 70, y, cx - 58, y - 7, 2, w); thick_line(cx - 70, y, cx - 58, y + 7, 2, w); thick_line(cx - 58, y - 7, cx - 58, y + 7, 2, w);
+    /* play / pause */
+    fill_circle(cx, y, 20, w);
+    if (playing) { fill_rect(cx - 7, y - 8, 5, 16, INK); fill_rect(cx + 2, y - 8, 5, 16, INK); }
+    else for (int i = 0; i < 14; i++) fill_rect(cx - 5 + i, y - 8 + i / 2, 1, 16 - i, INK);
+    /* next */
+    thick_line(cx + 58, y - 7, cx + 70, y, 2, w); thick_line(cx + 58, y + 7, cx + 70, y, 2, w); thick_line(cx + 58, y - 7, cx + 58, y + 7, 2, w);
+    fill_rect(cx + 72, y - 7, 3, 14, w);
+}
+
+static void draw_progress(int x, int y, int w, double pos, double len) {
+    fill_rrect(x, y, w, 4, 2, rgba(255, 255, 255, 60));
+    int fw = len > 0 ? (int)(w * (pos / len)) : 0; if (fw > w) fw = w;
+    if (fw > 0) fill_rrect(x, y, fw, 4, 2, WHITE);
+    char a[16], b[16]; fmt_time(a, sizeof a, pos); fmt_time(b, sizeof b, len > 0 ? len : 0);
+    text_draw(F_SMALL, a, x, y + 8, FAINT);
+    if (len > 0) text_draw_right(F_SMALL, b, x + w, y + 8, FAINT);
+}
+
+static void music_tabs(void) {
+    static const char *names[] = { "On this PSP", "Spotify" };
+    int x = 110;
+    for (int t = 0; t < 2; t++) {
+        int w = text_width(F_SMALL, names[t]) + 20;
+        fill_rrect(x, 24, w, 20, 10, t == m_tab ? WHITE : GLASS);
+        text_draw_center(F_SMALL, names[t], x + w / 2, 28, t == m_tab ? INK : DIM);
+        x += w + 6;
+    }
+}
+
+/* mini player shown at the bottom of the album screens */
+static void draw_mini_player(void) {
+    int ti = music_current();
+    if (ti < 0) return;
+    Track *t = music_track(ti);
+    fill_rrect(14, 222, 452, 28, 12, rgba(30, 30, 36, 235));
+    draw_art(album_tex(music_album(t->album_idx)), 18, 225, 22);
+    char line[160], fit[160];
+    snprintf(line, sizeof line, "%s · %s", t->title, t->artist);
+    text_fit(F_BODY, line, 330, fit, sizeof fit);
+    text_draw(F_BODY, fit, 48, 228, WHITE);
+    eq_bars(400, 229, 13, PINK, music_playing());
+    text_draw_right(F_SMALL, "SELECT", 458, 230, FAINT);
+}
+
+static void draw_music_local(void) {
+    if (!music_ready()) { text_draw_center(F_TITLE, "Loading your music…", 240, 120, WHITE); return; }
+    if (!music_album_count()) {
+        text_draw_center(F_TITLE, "No music yet", 240, 104, WHITE);
+        text_draw_center(F_BODY, "Copy MP3 or OGG files into the MUSIC folder on your", 240, 132, DIM);
+        text_draw_center(F_BODY, "memory stick. Folders per album work best.", 240, 150, DIM);
+        return;
+    }
+    int has_mini = music_current() >= 0;
+    int bottom = has_mini ? 218 : 250;
+
+    if (m_view == MV_ALBUMS) {
+        const int cols = 5, art = 78, gap = 16, rowh = 112, top = 56, x0 = 13;
+        int row = m_album_sel / cols;
+        float target = row > 0 ? (row - 0.4f) * rowh : 0;
+        m_scroll += (target - m_scroll) * 0.25f;
+        SDL_Rect clip = { 0, top - 6, SCREEN_W, bottom - top + 6 };
+        SDL_RenderSetClipRect(g_ren, &clip);
+        for (int i = 0; i < music_album_count(); i++) {
+            Album *a = music_album(i);
+            int x = x0 + (i % cols) * (art + gap), y = top + (i / cols) * rowh - (int)m_scroll;
+            if (y + rowh < top - 10 || y > bottom) {
+                if (a->tex) { SDL_DestroyTexture((SDL_Texture *)a->tex); a->tex = NULL; }
+                continue;
+            }
+            if (i == m_album_sel) fill_rrect(x - 4, y - 4, art + 8, art + 8, 10, rgba(255, 255, 255, 230));
+            draw_art(album_tex(a), x, y, art);
+            char f[96];
+            text_fit(F_SMALL, a->title, art + 6, f, sizeof f); text_draw(F_SMALL, f, x, y + art + 6, i == m_album_sel ? WHITE : DIM);
+            text_fit(F_SMALL, a->artist, art + 6, f, sizeof f); text_draw(F_SMALL, f, x, y + art + 18, FAINT);
+        }
+        SDL_RenderSetClipRect(g_ren, NULL);
+        draw_mini_player();
+        const char *h[][2] = { { "x", "Open" }, { "t", "Shuffle all" }, { "-", "L / R  Source" }, { "o", "Home" } };
+        hint_bar(h, 4);
+    } else if (m_view == MV_ALBUM) {
+        Album *a = music_album(m_album_sel);
+        draw_art(album_tex(a), 18, 56, 120);
+        char f[96];
+        int th = text_draw_wrapped(F_BODY_B, a->title, 18, 184, 124, WHITE, 1);
+        text_fit(F_BODY, a->artist, 124, f, sizeof f); text_draw(F_BODY, f, 18, 186 + th, PINK);
+        const int rows = has_mini ? 7 : 8, rh = 21, top = 56;
+        if (m_track_sel < m_track_scroll) m_track_scroll = m_track_sel;
+        if (m_track_sel >= m_track_scroll + rows) m_track_scroll = m_track_sel - rows + 1;
+        int cur = music_current();
+        for (int k = m_track_scroll; k < a->count && k < m_track_scroll + rows; k++) {
+            Track *t = music_track(a->first + k);
+            int y = top + (k - m_track_scroll) * rh;
+            if (k == m_track_sel) fill_rrect(152, y - 2, 314, rh, 8, GLASS_HI);
+            if (a->first + k == cur) eq_bars(160, y + 3, 11, PINK, music_playing());
+            else { char n[8]; snprintf(n, sizeof n, "%d", t->trackno ? t->trackno : k + 1); text_draw_right(F_SMALL, n, 172, y + 3, FAINT); }
+            text_fit(F_BODY, t->title, 270, f, sizeof f);
+            text_draw(F_BODY, f, 184, y + 1, a->first + k == cur ? PINK : WHITE);
+        }
+        draw_mini_player();
+        const char *h[][2] = { { "x", "Play" }, { "t", "Shuffle" }, { "o", "Back" } };
+        hint_bar(h, 3);
+    } else {
+        int ti = music_current();
+        if (ti < 0) { m_view = MV_ALBUMS; return; }
+        Track *t = music_track(ti);
+        draw_art(album_tex(music_album(t->album_idx)), 24, 58, 150);
+        char f[128];
+        text_fit(F_TITLE, t->title, 264, f, sizeof f); text_draw(F_TITLE, f, 196, 70, WHITE);
+        text_fit(F_BODY, t->artist, 264, f, sizeof f); text_draw(F_BODY, f, 196, 94, PINK);
+        text_fit(F_SMALL, t->album, 264, f, sizeof f); text_draw(F_SMALL, f, 196, 112, FAINT);
+        draw_progress(196, 142, 264, music_pos(), music_len());
+        draw_transport(328, 196, music_playing());
+        /* shuffle + repeat state */
+        text_draw(F_SMALL, music_shuffle() ? "Shuffle on" : "Shuffle off", 196, 226, music_shuffle() ? PINK : FAINT);
+        static const char *rep[] = { "Repeat off", "Repeat all", "Repeat one" };
+        text_draw_right(F_SMALL, rep[music_repeat()], 460, 226, music_repeat() ? PINK : FAINT);
+        const char *h[][2] = { { "x", "Play/Pause" }, { "-", "← →  Skip" }, { "s", "Shuffle" }, { "t", "Repeat" }, { "o", "Back" } };
+        hint_bar(h, 5);
+    }
+}
+
+static void play_album(int album, int start, int shuffle) {
+    Album *a = music_album(album);
+    static int q[MAX_TRACKS];
+    for (int k = 0; k < a->count; k++) q[k] = a->first + k;
+    music_set_shuffle(shuffle);
+    music_play(q, a->count, start);
+}
+
+static void update_music_local(void) {
+    if (!music_ready() || !music_album_count()) { if (P(CIRCLE)) screen = S_HOME; return; }
+    if (P(SELECT) && music_current() >= 0) { m_view = m_view == MV_NOW ? MV_ALBUMS : MV_NOW; return; }
+    if (m_view == MV_ALBUMS) {
+        int n = music_album_count(), cols = 5;
+        if (P(CIRCLE)) { screen = S_HOME; return; }
+        if (P(LEFT) && m_album_sel > 0) m_album_sel--;
+        if (P(RIGHT) && m_album_sel < n - 1) m_album_sel++;
+        if (P(UP) && m_album_sel >= cols) m_album_sel -= cols;
+        if (P(DOWN)) m_album_sel = m_album_sel + cols < n ? m_album_sel + cols : n - 1;
+        if (P(CROSS)) { m_view = MV_ALBUM; m_track_sel = 0; m_track_scroll = 0; }
+        if (P(TRIANGLE)) {
+            static int q[MAX_TRACKS];
+            int nt = music_track_count();
+            for (int i = 0; i < nt; i++) q[i] = i;
+            music_set_shuffle(1);
+            music_play(q, nt, rand() % nt);
+            m_view = MV_NOW;
+        }
+    } else if (m_view == MV_ALBUM) {
+        Album *a = music_album(m_album_sel);
+        if (P(CIRCLE)) { m_view = MV_ALBUMS; return; }
+        if (P(UP) && m_track_sel > 0) m_track_sel--;
+        if (P(DOWN) && m_track_sel < a->count - 1) m_track_sel++;
+        if (P(CROSS)) { play_album(m_album_sel, m_track_sel, 0); m_view = MV_NOW; }
+        if (P(TRIANGLE)) { play_album(m_album_sel, rand() % a->count, 1); m_view = MV_NOW; }
+    } else {
+        if (P(CIRCLE)) { m_view = MV_ALBUMS; return; }
+        if (P(CROSS)) music_toggle();
+        if (P(LEFT)) music_prev();
+        if (P(RIGHT)) music_next();
+        if (P(SQUARE)) music_set_shuffle(!music_shuffle());
+        if (P(TRIANGLE)) music_cycle_repeat();
+    }
+}
+
+/* ----- Spotify remote ----- */
+static struct {
+    int loaded, idle, playing, shuffle, volume;
+    double progress, duration; Uint32 fetched_at, next_poll;
+    char title[128], artist[128], album[128], device[64], art_id[48], err[200];
+    SDL_Texture *art;
+    int sheet;                     /* 0 none, 1 devices, 2 playlists */
+    char items[30][96]; char sub[30][48]; int nitems, sel, active[30], sheet_loading;
+} sp;
+
+static void sp_poll(void) { job_submit(T_SP_NOW, "GET", "/spotify/now", NULL, 0, NULL); sp.next_poll = SDL_GetTicks() + 3000; }
+static void sp_cmd(const char *c) {
+    char p[64]; snprintf(p, sizeof p, "/spotify/cmd/%s", c);
+    job_submit(T_SP_CMD, "GET", p, NULL, 0, NULL);
+    sp.next_poll = SDL_GetTicks() + 700;           /* refresh soon after */
+}
+
+static void sp_parse_now(char *body) {
+    sp.loaded = 1; sp.idle = 0; sp.err[0] = 0;
+    char *save = NULL;
+    for (char *line = strtok_r(body, "\n", &save); line; line = strtok_r(NULL, "\n", &save)) {
+        char *f[6] = { 0 }; int n = 0; char *s2 = NULL;
+        for (char *p = strtok_r(line, "\t", &s2); p && n < 6; p = strtok_r(NULL, "\t", &s2)) f[n++] = p;
+        if (!n) continue;
+        if (!strcmp(f[0], "idle")) { sp.idle = 1; sp.playing = 0; snprintf(sp.device, sizeof sp.device, "%s", n > 1 ? f[1] : ""); }
+        else if (!strcmp(f[0], "state") && n == 6) {
+            sp.playing = atoi(f[1]); sp.progress = atof(f[2]) / 1000.0; sp.duration = atof(f[3]) / 1000.0;
+            sp.shuffle = atoi(f[4]); sp.volume = atoi(f[5]); sp.fetched_at = SDL_GetTicks();
+        } else if (!strcmp(f[0], "track") && n >= 2) {
+            snprintf(sp.title, sizeof sp.title, "%s", f[1]);
+            snprintf(sp.artist, sizeof sp.artist, "%s", n > 2 ? f[2] : "");
+            snprintf(sp.album, sizeof sp.album, "%s", n > 3 ? f[3] : "");
+        } else if (!strcmp(f[0], "device")) snprintf(sp.device, sizeof sp.device, "%s", n > 1 ? f[1] : "");
+        else if (!strcmp(f[0], "art") && n > 1 && strcmp(f[1], sp.art_id)) {
+            snprintf(sp.art_id, sizeof sp.art_id, "%s", f[1]);
+            job_submit(T_SP_ART, "GET", "/spotify/art", NULL, 0, NULL);
+        }
+    }
+}
+
+static void sp_parse_list(char *body) {
+    sp.nitems = 0; sp.sel = 0; sp.sheet_loading = 0;
+    char *save = NULL;
+    for (char *line = strtok_r(body, "\n", &save); line && sp.nitems < 30; line = strtok_r(NULL, "\n", &save)) {
+        char *f[5] = { 0 }; int n = 0; char *s2 = NULL;
+        for (char *p = strtok_r(line, "\t", &s2); p && n < 5; p = strtok_r(NULL, "\t", &s2)) f[n++] = p;
+        if (n < 3) continue;
+        int i = sp.nitems++;
+        snprintf(sp.items[i], sizeof sp.items[i], "%s", f[2]);
+        if (!strcmp(f[0], "dev")) { snprintf(sp.sub[i], sizeof sp.sub[i], "%s", n > 3 ? f[3] : ""); sp.active[i] = n > 4 && atoi(f[4]); }
+        else { snprintf(sp.sub[i], sizeof sp.sub[i], "%s songs", n > 3 ? f[3] : "0"); sp.active[i] = 0; }
+    }
+}
+
+static void draw_music_spotify(void) {
+    if (!sp.loaded && !sp.err[0]) { text_draw_center(F_BODY, "Connecting to Spotify…", 240, 130, DIM); return; }
+    if (sp.err[0] && !sp.title[0]) {
+        fill_circle(240, 100, 22, rgba(30, 215, 96, 255));
+        for (int i = 0; i < 3; i++) thick_line(228, 93 + i * 7, 252, 91 + i * 7 - i, 3 - (i == 2), INK);
+        int h = text_draw_wrapped(F_BODY, sp.err, 90, 136, 300, DIM, 0);
+        (void)h;
+        text_draw_wrapped(F_BODY, sp.err, 90, 136, 300, DIM, 1);
+    } else if (sp.idle) {
+        text_draw_center(F_TITLE, "Nothing playing", 240, 104, WHITE);
+        text_draw_center(F_BODY, "Press △ for your playlists or □ to choose a device.", 240, 132, DIM);
+    } else {
+        draw_art(sp.art, 24, 58, 150);
+        char f[160];
+        text_fit(F_TITLE, sp.title, 264, f, sizeof f); text_draw(F_TITLE, f, 196, 66, WHITE);
+        text_fit(F_BODY, sp.artist, 264, f, sizeof f); text_draw(F_BODY, f, 196, 90, rgba(30, 215, 96, 255));
+        text_fit(F_SMALL, sp.album, 264, f, sizeof f); text_draw(F_SMALL, f, 196, 108, FAINT);
+        double pos = sp.progress + (sp.playing ? (SDL_GetTicks() - sp.fetched_at) / 1000.0 : 0);
+        if (pos > sp.duration) pos = sp.duration;
+        draw_progress(196, 134, 264, pos, sp.duration);
+        draw_transport(328, 184, sp.playing);
+        char dev[120];
+        snprintf(dev, sizeof dev, "Playing on %s%s", sp.device[0] ? sp.device : "Spotify", sp.volume >= 0 ? "" : "");
+        text_fit(F_SMALL, dev, 200, f, sizeof f);
+        text_draw(F_SMALL, f, 196, 214, rgba(30, 215, 96, 255));
+        if (sp.volume >= 0) { char v[24]; snprintf(v, sizeof v, "Volume %d%%", sp.volume); text_draw_right(F_SMALL, v, 460, 214, FAINT); }
+        if (sp.err[0]) text_draw_center(F_SMALL, sp.err, 240, 232, rgba(255, 159, 10, 255));
+    }
+    if (sp.sheet) {
+        fill_rect(0, 0, SCREEN_W, SCREEN_H, rgba(0, 0, 0, 120));
+        fill_rrect(80, 40, 320, 200, 16, rgba(36, 36, 42, 250));
+        text_draw(F_BODY_B, sp.sheet == 1 ? "Play on…" : "Your playlists", 96, 50, WHITE);
+        if (sp.sheet_loading) text_draw(F_BODY, "Loading…", 96, 80, DIM);
+        else if (!sp.nitems) text_draw(F_BODY, sp.sheet == 1 ? "No devices. Open Spotify somewhere." : "No playlists found.", 96, 80, DIM);
+        int rows = 7, top = sp.sel >= rows ? sp.sel - rows + 1 : 0;
+        for (int i = top; i < sp.nitems && i < top + rows; i++) {
+            int y = 74 + (i - top) * 23;
+            if (i == sp.sel) fill_rrect(88, y - 2, 304, 22, 8, GLASS_HI);
+            char f[96]; text_fit(F_BODY, sp.items[i], 210, f, sizeof f);
+            text_draw(F_BODY, f, 98, y + 1, sp.active[i] ? rgba(30, 215, 96, 255) : WHITE);
+            text_draw_right(F_SMALL, sp.sub[i], 384, y + 3, FAINT);
+        }
+        const char *h[][2] = { { "x", "Choose" }, { "o", "Close" } };
+        hint_bar(h, 2);
+        return;
+    }
+    const char *h[][2] = { { "x", "Play/Pause" }, { "-", "←→ Skip  ↑↓ Volume" }, { "s", "Devices" }, { "t", "Playlists" }, { "o", "Home" } };
+    hint_bar(h, 5);
+}
+
+static void update_music_spotify(void) {
+    if (sp.sheet) {
+        if (P(CIRCLE)) { sp.sheet = 0; return; }
+        if (P(UP) && sp.sel > 0) sp.sel--;
+        if (P(DOWN) && sp.sel < sp.nitems - 1) sp.sel++;
+        if (P(CROSS) && sp.nitems) {
+            char p[64];
+            snprintf(p, sizeof p, sp.sheet == 1 ? "/spotify/transfer?i=%d" : "/spotify/playlist?i=%d", sp.sel);
+            job_submit(T_SP_CMD, "GET", p, NULL, 0, NULL);
+            sp.sheet = 0; sp.next_poll = SDL_GetTicks() + 1200;
+        }
+        return;
+    }
+    if (P(CIRCLE)) { screen = S_HOME; return; }
+    if (SDL_GetTicks() >= sp.next_poll) sp_poll();
+    if (P(CROSS)) { sp.playing = !sp.playing; sp.progress += (SDL_GetTicks() - sp.fetched_at) / 1000.0; sp.fetched_at = SDL_GetTicks(); sp_cmd("toggle"); }
+    if (P(LEFT)) sp_cmd("prev");
+    if (P(RIGHT)) sp_cmd("next");
+    if (P(UP)) { if (sp.volume >= 0) sp.volume = sp.volume + 10 > 100 ? 100 : sp.volume + 10; sp_cmd("volup"); }
+    if (P(DOWN)) { if (sp.volume >= 0) sp.volume = sp.volume - 10 < 0 ? 0 : sp.volume - 10; sp_cmd("voldown"); }
+    if (P(SELECT)) sp_cmd("shuffle");
+    if (P(SQUARE)) { sp.sheet = 1; sp.sheet_loading = 1; sp.nitems = 0; job_submit(T_SP_LIST, "GET", "/spotify/devices", NULL, 0, NULL); }
+    if (P(TRIANGLE)) { sp.sheet = 2; sp.sheet_loading = 1; sp.nitems = 0; job_submit(T_SP_LIST, "GET", "/spotify/playlists", NULL, 0, NULL); }
+}
+
+static void handle_spotify_result(Result *r, const char *e) {
+    switch (r->tag) {
+    case T_SP_NOW:
+        if (e) { sp.loaded = 1; snprintf(sp.err, sizeof sp.err, "%s", (r->status > 0 && r->body && r->body[0]) ? r->body : e); }
+        else sp_parse_now(r->body);
+        break;
+    case T_SP_CMD:
+        if (e) snprintf(sp.err, sizeof sp.err, "%s", (r->status > 0 && r->body && r->body[0]) ? r->body : e);
+        else sp.err[0] = 0;
+        break;
+    case T_SP_ART:
+        if (sp.art) { SDL_DestroyTexture(sp.art); sp.art = NULL; }
+        if (!e && r->len > 0) sp.art = tex_from_image((unsigned char *)r->body, r->len, 160);
+        break;
+    case T_SP_LIST:
+        sp.sheet_loading = 0;
+        if (e) { sp.sheet = 0; snprintf(sp.err, sizeof sp.err, "%s", (r->status > 0 && r->body && r->body[0]) ? r->body : e); }
+        else sp_parse_list(r->body);
+        break;
+    }
+}
+
+static void draw_music(void) {
+    header("Music", NULL);
+    music_tabs();
+    art_budget = 1;
+    if (m_tab == 0) draw_music_local(); else draw_music_spotify();
+}
+
+static void update_music(void) {
+    if (!sp.sheet && (P(LTRIGGER) || P(RTRIGGER))) {
+        m_tab = !m_tab;
+        if (m_tab == 1) sp_poll();
+        return;
+    }
+    if (m_tab == 0) update_music_local(); else update_music_spotify();
+}
+
 /* ---------- SETTINGS ---------- */
 static void setting_row(int y, const char *k, const char *v, Rgba vc) {
     text_draw(F_BODY, k, 32, y, WHITE);
@@ -761,6 +1202,9 @@ static void handle_result(Result *r) {
             else chat_push(1, r->body);
         } else chat_push(1, r->body);
         break;
+    case T_SP_NOW: case T_SP_CMD: case T_SP_ART: case T_SP_LIST:
+        handle_spotify_result(r, e);
+        break;
     case T_PING:
         bridge_ok = !e;
         snprintf(bridge_status, sizeof bridge_status, "%s", e ? e : "Connected");
@@ -802,17 +1246,20 @@ int main(int argc, char *argv[]) {
     char cfgpath[200]; snprintf(cfgpath, sizeof cfgpath, "%sconfig.txt", data_dir);
     config_load(cfgpath);
 
-    if (SDL_Init(SDL_INIT_VIDEO) != 0) return 1;
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) != 0) return 1;
     SDL_Window *win = SDL_CreateWindow("Pocket", 0, 0, SCREEN_W, SCREEN_H, 0);
     SDL_Renderer *ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
     if (gfx_init(ren, data_dir) != 0) { SDL_Quit(); return 1; }
-    IMG_Init(IMG_INIT_PNG);
+    IMG_Init(IMG_INIT_PNG | IMG_INIT_JPG);
+    music_audio_init();
 
     load_recent();
 #ifdef __PSP__
     library_scan_async("ms0:/", "Pocket");
+    music_scan_async("ms0:/MUSIC");
 #else
+    music_scan_async("ms0/MUSIC");
     library_scan_async("ms0/", "Pocket");
 #endif
 
@@ -839,6 +1286,7 @@ int main(int argc, char *argv[]) {
 
         Result r;
         while (job_poll(&r)) handle_result(&r);
+        music_update();
 
         input_update();
         if (input_target == IN_NONE) {
@@ -849,6 +1297,7 @@ int main(int argc, char *argv[]) {
             case S_CLAUDE: update_claude(); break;
             case S_SETTINGS: update_settings(); break;
             case S_GAMES: update_games(); break;
+            case S_MUSIC: update_music(); break;
             }
         }
 
@@ -861,6 +1310,7 @@ int main(int argc, char *argv[]) {
         case S_CLAUDE: draw_claude(); break;
         case S_SETTINGS: draw_settings(); break;
         case S_GAMES: draw_games(); break;
+        case S_MUSIC: draw_music(); break;
         }
         if (launch_pending) {
             fill_rect(0, 0, SCREEN_W, SCREEN_H, rgba(0, 0, 0, 200));

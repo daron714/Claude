@@ -30,6 +30,8 @@ from zoneinfo import ZoneInfo
 
 import anthropic
 
+from spotify import Spotify, SpotifyError
+
 HERE = Path(__file__).resolve().parent
 CFG = tomllib.loads((HERE / "config.toml").read_text())
 TZ = ZoneInfo(CFG.get("timezone", "America/Los_Angeles"))
@@ -269,15 +271,30 @@ def today_text() -> str:
 
 
 # --------------------------------------------------------------------------
+# Spotify (remote control, see spotify.py)
+# --------------------------------------------------------------------------
+spotify = Spotify(CFG.get("spotify", {}), HERE / "spotify_token.json")
+
+
+def spotify_call(fn, *args) -> tuple[int, str]:
+    if not spotify.configured:
+        return 503, "Spotify isn't set up on the bridge yet (see README: Spotify)."
+    try:
+        return 200, fn(*args)
+    except SpotifyError as e:
+        return e.status, e.message
+
+
+# --------------------------------------------------------------------------
 # HTTP
 # --------------------------------------------------------------------------
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.0"
 
-    def _send(self, code: int, text: str) -> None:
-        body = text.encode("utf-8")
+    def _send(self, code: int, text: str | bytes, ctype: str = "text/plain; charset=utf-8") -> None:
+        body = text.encode("utf-8") if isinstance(text, str) else text
         self.send_response(code)
-        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -317,6 +334,30 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/claude/reset":
             reset_claude()
             return self._send(200, "ok")
+        if p.startswith("/spotify/"):
+            return self._spotify(p[len("/spotify/"):], q)
+        self._send(404, "Not found")
+
+    def _spotify(self, action: str, q: dict):
+        idx = int(q.get("i", ["-1"])[0])
+        if action == "now":
+            return self._send(*spotify_call(spotify.now))
+        if action == "art":
+            try:
+                data = spotify.art() if spotify.configured else b""
+            except Exception:
+                data = b""
+            return self._send(200 if data else 404, data or "no art", "image/jpeg")
+        if action.startswith("cmd/"):
+            return self._send(*spotify_call(spotify.command, action[4:]))
+        if action == "devices":
+            return self._send(*spotify_call(spotify.list_devices))
+        if action == "transfer":
+            return self._send(*spotify_call(spotify.transfer, idx))
+        if action == "playlists":
+            return self._send(*spotify_call(spotify.list_playlists))
+        if action == "playlist":
+            return self._send(*spotify_call(spotify.play_playlist, idx))
         self._send(404, "Not found")
 
     def do_POST(self):
@@ -360,4 +401,8 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    if len(sys.argv) > 1 and sys.argv[1] == "spotify-login":
+        spotify.login()
+    else:
+        main()

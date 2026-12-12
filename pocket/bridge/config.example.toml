@@ -23,3 +23,9 @@ lon = -118.24
 [tv]
 ip = ""               # your TCL TV's IP, e.g. "192.168.1.60"
 adb_port = 5555
+
+# Optional: Spotify remote control (needs Spotify Premium). See README: Spotify.
+[spotify]
+client_id = ""
+client_secret = ""
+redirect_uri = "http://127.0.0.1:8888/callback"

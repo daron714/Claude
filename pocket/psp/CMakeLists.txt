@@ -1,17 +1,19 @@
 cmake_minimum_required(VERSION 3.11)
 project(pocket C ASM)
 
-add_executable(pocket src/main.c src/gfx.c src/net.c src/library.c src/launch.c src/ark_stubs.S)
+add_executable(pocket src/main.c src/gfx.c src/net.c src/library.c src/launch.c src/music.c src/ark_stubs.S)
 
 include(FindPkgConfig)
 pkg_search_module(SDL2 REQUIRED sdl2)
 pkg_search_module(SDL2_TTF REQUIRED SDL2_ttf)
 pkg_search_module(SDL2_GFX REQUIRED SDL2_gfx)
 pkg_search_module(SDL2_IMAGE REQUIRED SDL2_image)
+pkg_search_module(SDL2_MIXER REQUIRED SDL2_mixer)
 
 target_compile_options(pocket PRIVATE -O2 -Wall -Wno-format-truncation)
-target_include_directories(pocket PRIVATE ${SDL2_INCLUDE_DIRS} ${SDL2_TTF_STATIC_INCLUDE_DIRS} ${SDL2_GFX_INCLUDE_DIRS} ${SDL2_IMAGE_STATIC_INCLUDE_DIRS})
+target_include_directories(pocket PRIVATE ${SDL2_INCLUDE_DIRS} ${SDL2_TTF_STATIC_INCLUDE_DIRS} ${SDL2_GFX_INCLUDE_DIRS} ${SDL2_IMAGE_STATIC_INCLUDE_DIRS} ${SDL2_MIXER_STATIC_INCLUDE_DIRS})
 target_link_libraries(pocket PRIVATE
+    ${SDL2_MIXER_STATIC_LIBRARIES}
     ${SDL2_IMAGE_STATIC_LIBRARIES}
     ${SDL2_TTF_STATIC_LIBRARIES}
     ${SDL2_GFX_LIBRARIES}
