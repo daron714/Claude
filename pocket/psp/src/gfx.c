@@ -136,23 +136,26 @@ void fill_rect(int x, int y, int w, int h, Rgba c) {
     SDL_RenderFillRect(g_ren, &r);
 }
 
-/* Pre-rendered wallpaper: deep blue to violet gradient with two soft glows. */
-static SDL_Texture *make_wallpaper(void) {
-    SDL_Surface *s = SDL_CreateRGBSurfaceWithFormat(0, SCREEN_W, SCREEN_H, 32, SDL_PIXELFORMAT_ABGR8888);
+/* Pre-rendered wallpaper: a vertical gradient with two soft glows
+   (top-right and bottom-left). Drawn at any size, for previews. */
+static SDL_Texture *make_wallpaper(const Wall *w, int W, int H) {
+    SDL_Surface *s = SDL_CreateRGBSurfaceWithFormat(0, W, H, 32, SDL_PIXELFORMAT_ABGR8888);
     if (!s) return NULL;
     Uint32 *px = (Uint32 *)s->pixels;
-    for (int y = 0; y < SCREEN_H; y++) {
-        for (int x = 0; x < SCREEN_W; x++) {
-            float t = (float)y / SCREEN_H;
-            float r = 14 + 30 * t, g = 18 + 8 * t, b = 48 + 40 * t;
-            /* glow 1: top-right, teal */
-            float dx = x - 400.f, dy = y - 30.f;
+    float sx = (float)SCREEN_W / W, sy = (float)SCREEN_H / H;
+    for (int y = 0; y < H; y++) {
+        float t = (float)y / H;
+        for (int x = 0; x < W; x++) {
+            float fx = x * sx, fy = y * sy;
+            float r = w->top[0] + (w->bot[0] - w->top[0]) * t;
+            float g = w->top[1] + (w->bot[1] - w->top[1]) * t;
+            float b = w->top[2] + (w->bot[2] - w->top[2]) * t;
+            float dx = fx - 400.f, dy = fy - 30.f;
             float d1 = 1.f - (dx * dx + dy * dy) / (220.f * 220.f);
-            if (d1 > 0) { r += 10 * d1; g += 70 * d1; b += 90 * d1; }
-            /* glow 2: bottom-left, magenta */
-            dx = x - 60.f; dy = y - 250.f;
+            if (d1 > 0) { r += w->g1[0] * d1; g += w->g1[1] * d1; b += w->g1[2] * d1; }
+            dx = fx - 60.f; dy = fy - 250.f;
             float d2 = 1.f - (dx * dx + dy * dy) / (240.f * 240.f);
-            if (d2 > 0) { r += 110 * d2; g += 20 * d2; b += 80 * d2; }
+            if (d2 > 0) { r += w->g2[0] * d2; g += w->g2[1] * d2; b += w->g2[2] * d2; }
             if (r > 255) r = 255;
             if (g > 255) g = 255;
             if (b > 255) b = 255;
@@ -163,6 +166,15 @@ static SDL_Texture *make_wallpaper(void) {
     SDL_FreeSurface(s);
     return t;
 }
+
+void gfx_set_wallpaper(const Wall *w) {
+    SDL_Texture *t = make_wallpaper(w, SCREEN_W, SCREEN_H);
+    if (!t) return;
+    if (wallpaper) SDL_DestroyTexture(wallpaper);
+    wallpaper = t;
+}
+
+SDL_Texture *gfx_wall_preview(const Wall *w, int W, int H) { return make_wallpaper(w, W, H); }
 
 void draw_wallpaper(void) {
     if (wallpaper) SDL_RenderCopy(g_ren, wallpaper, NULL, NULL);
@@ -182,7 +194,8 @@ int gfx_init(SDL_Renderer *ren, const char *dir) {
     fonts[F_HEAD]   = TTF_OpenFont(semi, 24);
     fonts[F_CLOCK]  = TTF_OpenFont(semi, 54);
     for (int i = 0; i < F_COUNT; i++) if (!fonts[i]) return -2;
-    wallpaper = make_wallpaper();
+    static const Wall midnight = { { 14, 18, 48 }, { 44, 26, 88 }, { 10, 70, 90 }, { 110, 20, 80 } };
+    gfx_set_wallpaper(&midnight);
     return 0;
 }
 

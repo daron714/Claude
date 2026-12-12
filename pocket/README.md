@@ -195,7 +195,8 @@ Pick one fix:
 | Now Playing | × play/pause, ←/→ skip, □ shuffle, △ repeat, ○ back |
 | Spotify | × play/pause, ←/→ skip, ↑/↓ volume, SELECT shuffle, □ choose device, △ playlists |
 | Claude | × type, **hold □ and talk**, ↑/↓ scroll, △ new chat, ○ home |
-| Settings | × reconnect Wi-Fi and test the bridge, □ open ARK Recovery |
+| Settings | × reconnect Wi-Fi and test the bridge, △ wallpaper, □ open ARK Recovery |
+| Wallpaper | ←/→ pick one of 8 or **Custom** (live preview). In Custom, ↑/↓ choose Background, Glow 1, Glow 2 or Brightness, and ←/→ change it. × save, ○ cancel |
 
 ## Security
 

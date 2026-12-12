@@ -25,7 +25,7 @@
 PSP_HEAP_SIZE_KB(-1024);
 
 enum { T_TODAY = 1, T_TODO, T_TV, T_ASK, T_VOICE, T_PING, T_RESET, T_SP_NOW, T_SP_CMD, T_SP_ART, T_SP_LIST };
-enum { S_HOME, S_TODAY, S_REMOTE, S_CLAUDE, S_SETTINGS, S_GAMES, S_MUSIC };
+enum { S_HOME, S_TODAY, S_REMOTE, S_CLAUDE, S_SETTINGS, S_GAMES, S_MUSIC, S_WALL };
 /* app ids (icon index) and the dock order */
 enum { A_TODAY, A_REMOTE, A_CLAUDE, A_SETTINGS, A_GAMES, A_MUSIC };
 static const int DOCK[] = { A_GAMES, A_MUSIC, A_TODAY, A_REMOTE, A_CLAUDE, A_SETTINGS };
@@ -1443,6 +1443,155 @@ static void update_music(void) {
 }
 
 /* ---------- SETTINGS ---------- */
+/* ---------- WALLPAPER ---------- */
+typedef struct { const char *name; Wall w; } WallPreset;
+static const WallPreset WALLS[] = {
+    { "Midnight", { { 14, 18, 48 }, { 44, 26, 88 }, { 10, 70, 90 },  { 110, 20, 80 } } },
+    { "Ocean",    { {  6, 22, 44 }, {  8, 40, 72 }, {  0, 90, 110 }, { 20, 60, 140 } } },
+    { "Aurora",   { {  6, 16, 30 }, { 20, 24, 60 }, { 30, 120, 80 }, { 80, 40, 130 } } },
+    { "Forest",   { {  8, 26, 20 }, { 16, 44, 30 }, { 40, 90, 40 },  { 10, 70, 60 } } },
+    { "Sunset",   { { 40, 16, 40 }, { 84, 28, 40 }, { 100, 46, 8 },  { 110, 28, 56 } } },
+    { "Ember",    { { 24, 10,  8 }, { 54, 18, 10 }, { 130, 60, 0 },  { 110, 20, 10 } } },
+    { "Rose",     { { 40, 14, 30 }, { 70, 24, 50 }, { 110, 40, 70 }, { 90, 30, 110 } } },
+    { "Graphite", { { 18, 18, 20 }, { 34, 34, 38 }, { 40, 40, 46 },  { 30, 30, 36 } } },
+};
+#define NWALLS ((int)(sizeof WALLS / sizeof *WALLS))
+#define W_CUSTOM NWALLS                       /* last swatch */
+
+static int wall_sel;                          /* preset index, or W_CUSTOM */
+static int cust_hue[3] = { 230, 180, 320 };   /* background, glow 1, glow 2 (degrees) */
+static int cust_bright = 3;                   /* 1..5 */
+static int w_row;                             /* 0 = swatches, 1..4 = custom sliders */
+static SDL_Texture *wall_thumb[NWALLS + 1];
+static int wall_dirty;
+
+static void hsv(float h, float s, float v, Uint8 out[3]) {
+    h = fmodf(h, 360.f); if (h < 0) h += 360.f;
+    float c = v * s, x = c * (1 - fabsf(fmodf(h / 60.f, 2) - 1)), m = v - c, r, g, b;
+    if (h < 60) { r = c; g = x; b = 0; } else if (h < 120) { r = x; g = c; b = 0; }
+    else if (h < 180) { r = 0; g = c; b = x; } else if (h < 240) { r = 0; g = x; b = c; }
+    else if (h < 300) { r = x; g = 0; b = c; } else { r = c; g = 0; b = x; }
+    out[0] = (Uint8)((r + m) * 255); out[1] = (Uint8)((g + m) * 255); out[2] = (Uint8)((b + m) * 255);
+}
+
+/* Custom colours, kept dark enough that white text always reads well. */
+static Wall custom_wall(void) {
+    float k = 0.60f + 0.12f * cust_bright;          /* 0.72 .. 1.2 */
+    Wall w;
+    hsv((float)cust_hue[0], 0.75f, 0.17f * k, w.top);
+    hsv((float)cust_hue[0] + 15, 0.70f, 0.32f * k, w.bot);
+    hsv((float)cust_hue[1], 0.85f, 0.34f * k, w.g1);
+    hsv((float)cust_hue[2], 0.85f, 0.38f * k, w.g2);
+    return w;
+}
+static Wall current_wall(void) { return wall_sel == W_CUSTOM ? custom_wall() : WALLS[wall_sel].w; }
+static const char *current_wall_name(void) { return wall_sel == W_CUSTOM ? "Custom" : WALLS[wall_sel].name; }
+
+static void save_wall(void) {
+    char p[200]; snprintf(p, sizeof p, "%swallpaper.txt", data_dir);
+    FILE *f = fopen(p, "w");
+    if (!f) return;
+    fprintf(f, "wallpaper=%d\ncustom=%d,%d,%d,%d\n", wall_sel, cust_hue[0], cust_hue[1], cust_hue[2], cust_bright);
+    fclose(f);
+}
+static void load_wall(void) {
+    char p[200]; snprintf(p, sizeof p, "%swallpaper.txt", data_dir);
+    FILE *f = fopen(p, "r");
+    if (f) {
+        char line[96];
+        while (fgets(line, sizeof line, f)) {
+            int a, b, c, d;
+            if (sscanf(line, "wallpaper=%d", &a) == 1 && a >= 0 && a <= W_CUSTOM) wall_sel = a;
+            if (sscanf(line, "custom=%d,%d,%d,%d", &a, &b, &c, &d) == 4) {
+                cust_hue[0] = ((a % 360) + 360) % 360; cust_hue[1] = ((b % 360) + 360) % 360; cust_hue[2] = ((c % 360) + 360) % 360;
+                cust_bright = d < 1 ? 1 : d > 5 ? 5 : d;
+            }
+        }
+        fclose(f);
+    }
+    Wall w = current_wall();
+    gfx_set_wallpaper(&w);
+}
+
+#define TH_W 44
+#define TH_H 26
+static SDL_Texture *thumb(int i) {
+    if (!wall_thumb[i]) { Wall w = i == W_CUSTOM ? custom_wall() : WALLS[i].w; wall_thumb[i] = gfx_wall_preview(&w, TH_W, TH_H); }
+    return wall_thumb[i];
+}
+
+static void hue_bar(int x, int y, int w, int value, int on) {
+    for (int i = 0; i < w; i += 4) { Uint8 c[3]; hsv(360.f * i / w, 0.85f, 0.9f, c); fill_rect(x + i, y, 4, 6, rgba(c[0], c[1], c[2], 255)); }
+    int kx = x + value * w / 360;
+    Uint8 c[3]; hsv((float)value, 0.85f, 0.9f, c);
+    fill_circle(kx, y + 3, on ? 8 : 6, WHITE);
+    fill_circle(kx, y + 3, on ? 6 : 4, rgba(c[0], c[1], c[2], 255));
+}
+
+static void draw_wall(void) {
+    if (wall_dirty) {                         /* rebuild at most once a frame */
+        Wall w = current_wall(); gfx_set_wallpaper(&w);
+        if (wall_thumb[W_CUSTOM]) { SDL_DestroyTexture(wall_thumb[W_CUSTOM]); wall_thumb[W_CUSTOM] = NULL; }
+        wall_dirty = 0;
+    }
+    header("Wallpaper", current_wall_name());
+    int custom = wall_sel == W_CUSTOM;
+    int py = custom ? 96 : 176, ph = custom ? 150 : 70;
+    fill_rrect(16, py, 448, ph, 16, rgba(0, 0, 0, 90)); stroke_rrect(16, py, 448, ph, 16, EDGE);
+    /* swatches */
+    int n = NWALLS + 1, gap = 5, sx = 240 - (n * TH_W + (n - 1) * gap) / 2, sy = py + 12;
+    for (int i = 0; i < n; i++) {
+        int x = sx + i * (TH_W + gap);
+        if (i == wall_sel) fill_rrect(x - 3, sy - 3, TH_W + 6, TH_H + 6, 8, w_row == 0 ? WHITE : rgba(255, 255, 255, 120));
+        SDL_Texture *t = thumb(i);
+        if (t) { SDL_Rect d = { x, sy, TH_W, TH_H }; SDL_RenderCopy(g_ren, t, NULL, &d); }
+        if (i == W_CUSTOM) text_draw_center(F_SMALL, "+", x + TH_W / 2, sy + 7, WHITE);
+    }
+    char nm[64]; snprintf(nm, sizeof nm, "%s", current_wall_name());
+    text_draw_center(F_SMALL, nm, 240, sy + TH_H + 8, w_row == 0 ? WHITE : DIM);
+    if (custom) {
+        static const char *L[] = { "Background", "Glow 1", "Glow 2" };
+        for (int r = 0; r < 3; r++) {
+            int y = py + 66 + r * 20, on = w_row == r + 1;
+            text_draw(F_SMALL, L[r], 34, y - 4, on ? WHITE : DIM);
+            hue_bar(120, y, 320, cust_hue[r], on);
+        }
+        int y = py + 126, on = w_row == 4;
+        text_draw(F_SMALL, "Brightness", 34, y - 4, on ? WHITE : DIM);
+        for (int i = 1; i <= 5; i++) fill_rrect(120 + (i - 1) * 66, y - 1, 60, 8, 4, i <= cust_bright ? (on ? WHITE : DIM) : rgba(255, 255, 255, 40));
+    }
+    if (w_row == 0) { const char *h[][2] = { { "-", "← →  Choose" }, { "x", "Done" }, { "o", "Back" } }; hint_bar(h, 3); }
+    else { const char *h[][2] = { { "-", "↑ ↓  Colour" }, { "-", "← →  Adjust" }, { "x", "Done" }, { "o", "Back" } }; hint_bar(h, 4); }
+}
+
+static int wall_saved_sel, wall_saved_hue[3], wall_saved_bright;
+static void open_wall(void) {
+    screen = S_WALL; w_row = 0;
+    wall_saved_sel = wall_sel; memcpy(wall_saved_hue, cust_hue, sizeof cust_hue); wall_saved_bright = cust_bright;
+}
+static void close_wall(int keep) {
+    if (keep) save_wall();
+    else {                                    /* ○ puts back what was there */
+        wall_sel = wall_saved_sel; memcpy(cust_hue, wall_saved_hue, sizeof cust_hue); cust_bright = wall_saved_bright;
+        Wall w = current_wall(); gfx_set_wallpaper(&w);
+    }
+    for (int i = 0; i <= NWALLS; i++) if (wall_thumb[i]) { SDL_DestroyTexture(wall_thumb[i]); wall_thumb[i] = NULL; }
+    screen = S_SETTINGS;
+}
+static void update_wall(void) {
+    if (P(CROSS)) { close_wall(1); return; }
+    if (P(CIRCLE)) { close_wall(0); return; }
+    int custom = wall_sel == W_CUSTOM;
+    if (P(UP) && w_row > 0) w_row--;
+    if (P(DOWN) && custom && w_row < 4) w_row++;
+    int d = P(RIGHT) ? 1 : P(LEFT) ? -1 : 0;
+    if (!d) return;
+    if (w_row == 0) wall_sel = (wall_sel + d + NWALLS + 1) % (NWALLS + 1);
+    else if (w_row <= 3) cust_hue[w_row - 1] = (cust_hue[w_row - 1] + d * 10 + 360) % 360;
+    else { cust_bright += d; if (cust_bright < 1) cust_bright = 1; if (cust_bright > 5) cust_bright = 5; }
+    wall_dirty = 1;
+}
+
 static void setting_row(int y, const char *k, const char *v, Rgba vc) {
     text_draw(F_BODY, k, 32, y, WHITE);
     text_draw_right(F_BODY, v, 448, y, vc);
@@ -1450,28 +1599,30 @@ static void setting_row(int y, const char *k, const char *v, Rgba vc) {
 
 static void draw_settings(void) {
     header("Settings", NULL);
-    fill_rrect(16, 56, 448, 176, 16, GLASS); stroke_rrect(16, 56, 448, 176, 16, EDGE);
+    fill_rrect(16, 50, 448, 190, 16, GLASS); stroke_rrect(16, 50, 448, 190, 16, EDGE);
     char v[96];
-    int st = net_state();
+    int st = net_state(), y = 60;
     snprintf(v, sizeof v, "%s", st == 2 ? net_ip() : st == 1 ? "Connecting…" : st < 0 ? "Couldn't connect" : "Off");
-    setting_row(68, "Wi-Fi", v, st == 2 ? GREEN : st < 0 ? RED : DIM);
+    setting_row(y, "Wi-Fi", v, st == 2 ? GREEN : st < 0 ? RED : DIM); y += 26;
     snprintf(v, sizeof v, "%s:%d", g_cfg.host, g_cfg.port);
-    setting_row(96, "Bridge address", v, DIM);
-    setting_row(124, "Bridge status", bridge_status, bridge_ok == 1 ? GREEN : bridge_ok == 0 ? RED : DIM);
+    setting_row(y, "Bridge address", v, DIM); y += 26;
+    setting_row(y, "Bridge status", bridge_status, bridge_ok == 1 ? GREEN : bridge_ok == 0 ? RED : DIM); y += 26;
     int pct = scePowerGetBatteryLifePercent();
     snprintf(v, sizeof v, "%d%%%s", pct, scePowerIsBatteryCharging() ? ", charging" : "");
-    setting_row(152, "Battery", v, DIM);
+    setting_row(y, "Battery", v, DIM); y += 26;
     snprintf(v, sizeof v, "Network profile %d", g_cfg.profile);
-    setting_row(180, "Connection", v, DIM);
-    setting_row(208, "Home screen", launcher_mode ? "Pocket replaces the XMB" : "Opened from the XMB", launcher_mode ? GREEN : DIM);
-    for (int i = 0; i < 5; i++) fill_rect(32, 89 + i * 28, 416, 1, rgba(255, 255, 255, 24));
+    setting_row(y, "Connection", v, DIM); y += 26;
+    setting_row(y, "Home screen", launcher_mode ? "Pocket replaces the XMB" : "Opened from the XMB", launcher_mode ? GREEN : DIM); y += 26;
+    snprintf(v, sizeof v, "%s   △", current_wall_name());
+    setting_row(y, "Wallpaper", v, DIM);
+    for (int i = 0; i < 6; i++) fill_rect(32, 80 + i * 26, 416, 1, rgba(255, 255, 255, 24));
 
-    const char *h[][2] = { { "x", "Reconnect & test" }, { "s", "ARK Recovery" }, { "o", "Home" } };
-    hint_bar(h, 3);
+    const char *h[][2] = { { "x", "Reconnect & test" }, { "t", "Wallpaper" }, { "s", "ARK Recovery" }, { "o", "Home" } };
+    hint_bar(h, 4);
 }
-
 static void update_settings(void) {
     if (P(CIRCLE)) { screen = S_HOME; return; }
+    if (P(TRIANGLE)) { open_wall(); return; }
     if (P(SQUARE)) {
         if (launch_recovery(ark_dir) < 0) snprintf(bridge_status, sizeof bridge_status, "Recovery not found in %s", ark_dir);
     }
@@ -1569,6 +1720,7 @@ int main(int argc, char *argv[]) {
     music_audio_init();
 
     load_recent();
+    load_wall();
     char libcache[200]; snprintf(libcache, sizeof libcache, "%slibrary.cache", data_dir);
 #ifdef __PSP__
     library_scan_async("ms0:/", "Pocket", libcache, cfgpath);
@@ -1617,11 +1769,12 @@ int main(int argc, char *argv[]) {
             case S_SETTINGS: update_settings(); break;
             case S_GAMES: update_games(); break;
             case S_MUSIC: update_music(); break;
+            case S_WALL: update_wall(); break;
             }
         }
 
         draw_wallpaper();
-        if (screen != S_HOME) fill_rect(0, 0, SCREEN_W, SCREEN_H, rgba(0, 0, 0, 70));   /* dim behind apps */
+        if (screen != S_HOME && screen != S_WALL) fill_rect(0, 0, SCREEN_W, SCREEN_H, rgba(0, 0, 0, 70));   /* dim behind apps */
         switch (screen) {
         case S_HOME: draw_home(); break;
         case S_TODAY: draw_today(); break;
@@ -1630,6 +1783,7 @@ int main(int argc, char *argv[]) {
         case S_SETTINGS: draw_settings(); break;
         case S_GAMES: draw_games(); break;
         case S_MUSIC: draw_music(); break;
+        case S_WALL: draw_wall(); break;
         }
         draw_launch_overlay();
         /* simple open animation: fade in from black */

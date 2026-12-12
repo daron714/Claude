@@ -35,6 +35,11 @@ void thick_line(int x1, int y1, int x2, int y2, int w, Rgba c);
 void fill_rect(int x, int y, int w, int h, Rgba c);
 void draw_wallpaper(void);
 
+/* Wallpaper colours: gradient top and bottom, plus the colour each glow adds. */
+typedef struct { Uint8 top[3], bot[3], g1[3], g2[3]; } Wall;
+void gfx_set_wallpaper(const Wall *w);
+SDL_Texture *gfx_wall_preview(const Wall *w, int w_px, int h_px);   /* caller destroys */
+
 static inline Rgba rgba(Uint8 r, Uint8 g, Uint8 b, Uint8 a) { Rgba c = { r, g, b, a }; return c; }
 
 #endif
