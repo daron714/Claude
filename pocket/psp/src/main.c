@@ -13,6 +13,7 @@
 #include <string.h>
 #include <math.h>
 #include <strings.h>
+#include <ctype.h>
 #include "gfx.h"
 #include "net.h"
 #include "library.h"
@@ -254,46 +255,175 @@ static void draw_icon(int idx, int x, int y, int s) {
 
 static const char *APP_NAMES[] = { "Today", "Remote", "Claude", "Settings", "Games", "Music" };
 
-/* ---------- game library glue ---------- */
-static char recent_path[256];
-static Game *recent_game(void) {
-    if (!recent_path[0] || !library_ready()) return NULL;
-    for (int i = 0; i < library_count(); i++) if (!strcmp(library_get(i)->path, recent_path)) return library_get(i);
-    return NULL;
-}
-static SDL_Texture *game_tex(Game *g) {
-    if (!g->tex && g->icon && g->icon_len > 0) {
-        SDL_RWops *rw = SDL_RWFromConstMem(g->icon, g->icon_len);
-        g->tex = IMG_LoadTexture_RW(g_ren, rw, 1);
-        if (!g->tex) { free(g->icon); g->icon = NULL; g->icon_len = 0; }  /* bad PNG: stop retrying */
+/* ---------- images -> textures ---------- */
+/* Decode an image and scale it down (area average) to fit w x h. square=1
+   stretches to exactly w x h. PSP textures must be <= 512px, hence the scaling. */
+static SDL_Texture *tex_scaled(const unsigned char *bytes, int len, int w, int h, int square) {
+    SDL_Surface *img = IMG_Load_RW(SDL_RWFromConstMem(bytes, len), 1);
+    if (!img) return NULL;
+    if (!square) {
+        if (img->w * h > img->h * w) h = img->h * w / img->w; else w = img->w * h / img->h;
+        if (w > img->w || h > img->h) { w = img->w; h = img->h; }
+        if (w < 1) w = 1;
+        if (h < 1) h = 1;
     }
-    return (SDL_Texture *)g->tex;
+    SDL_Surface *dst = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ABGR8888);
+    SDL_Texture *t = NULL;
+    SDL_Surface *src = dst ? SDL_ConvertSurfaceFormat(img, SDL_PIXELFORMAT_ABGR8888, 0) : NULL;
+    if (src) {
+        const Uint8 *sp = src->pixels; Uint8 *dp = dst->pixels;
+        for (int y = 0; y < h; y++) {
+            int y0 = y * src->h / h, y1 = (y + 1) * src->h / h; if (y1 <= y0) y1 = y0 + 1;
+            for (int x = 0; x < w; x++) {
+                int x0 = x * src->w / w, x1 = (x + 1) * src->w / w; if (x1 <= x0) x1 = x0 + 1;
+                unsigned acc[4] = { 0, 0, 0, 0 }, n = 0;
+                for (int yy = y0; yy < y1; yy++) {
+                    const Uint8 *row = sp + yy * src->pitch + x0 * 4;
+                    for (int xx = x0; xx < x1; xx++, row += 4) { acc[0] += row[0]; acc[1] += row[1]; acc[2] += row[2]; acc[3] += row[3]; n++; }
+                }
+                Uint8 *o = dp + y * dst->pitch + x * 4;
+                for (int c = 0; c < 4; c++) o[c] = (Uint8)(acc[c] / n);
+            }
+        }
+        SDL_FreeSurface(src);
+        t = SDL_CreateTextureFromSurface(g_ren, dst);
+    }
+    if (dst) SDL_FreeSurface(dst);
+    SDL_FreeSurface(img);
+    return t;
 }
-static const char *KIND_LABEL[] = { "PSP", "PSP", "PlayStation", "Emulator", "App" };
-/* Icon (or a styled placeholder) in a box, keeping the PSP 144x80 shape. */
-static void draw_game_art(Game *g, int x, int y, int w, int h) {
-    SDL_Texture *t = game_tex(g);
-    if (t) { SDL_Rect d = { x, y, w, h }; SDL_RenderCopy(g_ren, t, NULL, &d); return; }
-    static const Rgba tint[] = { {64,72,160,255}, {64,72,160,255}, {120,120,130,255}, {170,80,60,255}, {50,110,100,255} };
-    fill_rrect(x, y, w, h, 8, tint[g->kind]);
-    char line[64]; text_fit(F_BODY_B, g->title, w - 16, line, sizeof line);
-    text_draw(F_BODY_B, line, x + 8, y + h / 2 - 12, WHITE);
-    text_draw(F_SMALL, KIND_LABEL[g->kind], x + 8, y + h / 2 + 4, DIM);
+static SDL_Texture *tex_from_image(const unsigned char *bytes, int len, int size) { return tex_scaled(bytes, len, size, size, 1); }
+static int art_budget;   /* decode at most one image per frame to keep scrolling smooth */
+
+/* ---------- game library glue ---------- */
+#define MAX_RECENT 20
+static char recents[MAX_RECENT][192];
+static int nrecent;
+static Game *recent_g[MAX_RECENT];
+static int nrecent_g;
+
+static void resolve_recents(void) {
+    nrecent_g = 0;
+    if (!library_ready()) return;
+    for (int i = 0; i < nrecent; i++) { Game *g = library_find_src(recents[i]); if (g) recent_g[nrecent_g++] = g; }
 }
+static Game *recent_game(void) { return nrecent_g ? recent_g[0] : NULL; }
+
 static void save_recent(const Game *g) {
+    int j = 0;
+    char keep[MAX_RECENT][192];
+    snprintf(keep[j++], 192, "%s", g->src);
+    for (int i = 0; i < nrecent && j < MAX_RECENT; i++) if (strcasecmp(recents[i], g->src)) snprintf(keep[j++], 192, "%s", recents[i]);
+    memcpy(recents, keep, sizeof keep); nrecent = j;
     char p[200]; snprintf(p, sizeof p, "%srecent.txt", data_dir);
-    FILE *f = fopen(p, "w"); if (f) { fprintf(f, "%s\n", g->path); fclose(f); }
+    FILE *f = fopen(p, "w");
+    if (f) { for (int i = 0; i < nrecent; i++) fprintf(f, "%s\n", recents[i]); fclose(f); }
+    resolve_recents();
 }
 static void load_recent(void) {
     char p[200]; snprintf(p, sizeof p, "%srecent.txt", data_dir);
     FILE *f = fopen(p, "r"); if (!f) return;
-    if (fgets(recent_path, sizeof recent_path, f)) { char *nl = strpbrk(recent_path, "\r\n"); if (nl) *nl = 0; }
+    char line[256];
+    while (nrecent < MAX_RECENT && fgets(line, sizeof line, f)) {
+        char *nl = strpbrk(line, "\r\n"); if (nl) *nl = 0;
+        if (line[0]) snprintf(recents[nrecent++], 192, "%s", line);
+    }
     fclose(f);
 }
-static char launch_msg[160]; static Game *launch_pending; static int launch_frames;
+
+static Rgba console_rgba(int c, Uint8 a) { return rgba(CONSOLES[c].r, CONSOLES[c].g, CONSOLES[c].b, a); }
+/* A console-coloured tile that darkens gently towards the bottom. */
+static void console_tile(int c, int x, int y, int w, int h, int r) {
+    fill_rrect(x, y, w, h, r, console_rgba(c, 255));
+    for (int k = 1; k < 6; k++) fill_rrect(x, y + h * k / 6, w, h - h * k / 6, r, rgba(0, 0, 0, 9));
+}
+
+static SDL_Texture *game_tex(Game *g) {
+    if (g->tex) return (SDL_Texture *)g->tex;
+    if (!library_icon(g) || art_budget <= 0) return NULL;
+    art_budget--;
+    if (g->kind == K_ROM) g->tex = tex_scaled(g->icon, g->icon_len, 160, 160, 0);   /* box art: keep its shape */
+    else { SDL_RWops *rw = SDL_RWFromConstMem(g->icon, g->icon_len); g->tex = IMG_LoadTexture_RW(g_ren, rw, 1); }
+    library_icon_done(g);                 /* bytes no longer needed */
+    return (SDL_Texture *)g->tex;
+}
+static void game_tex_drop(Game *g) {
+    if (g->tex) { SDL_DestroyTexture((SDL_Texture *)g->tex); g->tex = NULL; }
+    library_icon_forget(g);
+}
+
+/* Icon / box art (or a styled placeholder) in a box. */
+static void draw_game_art(Game *g, int x, int y, int w, int h) {
+    SDL_Texture *t = game_tex(g);
+    if (t && g->kind != K_ROM) { SDL_Rect d = { x, y, w, h }; SDL_RenderCopy(g_ren, t, NULL, &d); return; }
+    if (t) {                               /* box art: letterbox on the console colour */
+        int tw, th; SDL_QueryTexture(t, NULL, NULL, &tw, &th);
+        fill_rrect(x, y, w, h, 8, console_rgba(g->console, 120));
+        int dw = w, dh = th * w / tw;
+        if (dh > h) { dh = h; dw = tw * h / th; }
+        SDL_Rect d = { x + (w - dw) / 2, y + (h - dh) / 2, dw, dh };
+        SDL_RenderCopy(g_ren, t, NULL, &d);
+        return;
+    }
+    console_tile(g->console, x, y, w, h, 8);
+    if (h >= 100) {
+        int lh = text_draw_wrapped(F_TITLE, g->title, x + 12, y + 14, w - 24, WHITE, 1);
+        (void)lh;
+        text_draw(F_SMALL, CONSOLES[g->console].name, x + 12, y + h - 22, DIM);
+        return;
+    }
+    char line[96]; text_fit(F_BODY_B, g->title, w - 14, line, sizeof line);
+    text_draw(F_BODY_B, line, x + 7, y + h / 2 - 13, WHITE);
+    text_draw(F_SMALL, CONSOLES[g->console].shortname, x + 7, y + h / 2 + 4, DIM);
+}
+
+static char launch_msg[200], launch_sub[200];
+static Game *launch_pending;
+static const char *launch_core, *launch_argv0;
+static int launch_frames, launch_blocked;
+
 static void start_game(Game *g) {
-    snprintf(launch_msg, sizeof launch_msg, "Starting %s…", g->title);
-    launch_pending = g; launch_frames = 0;
+    launch_core = launch_argv0 = NULL; launch_blocked = 0; launch_sub[0] = 0;
+    launch_frames = 0;
+    if (g->kind == K_ROM) {
+        Game *fb;
+        if (library_rom_launcher(g->console, &launch_core, &launch_argv0, &fb)) {
+            snprintf(launch_msg, sizeof launch_msg, "Starting %s…", g->title);
+        } else if (fb) {
+            snprintf(launch_msg, sizeof launch_msg, "Opening %s…", fb->title);
+            snprintf(launch_sub, sizeof launch_sub, "Pick \"%s\" from its menu.", g->title);
+            save_recent(g);
+            g = fb;
+        } else {
+            launch_blocked = 1;
+            snprintf(launch_msg, sizeof launch_msg, "Nothing installed can play %s games", CONSOLES[g->console].name);
+            snprintf(launch_sub, sizeof launch_sub, library_has_retroarch()
+                     ? "RetroArch is installed but has no core for this console."
+                     : "Install RetroArch for PSP to play ROMs from here.");
+        }
+    } else snprintf(launch_msg, sizeof launch_msg, "Starting %s…", g->title);
+    launch_pending = g;
+}
+
+static void draw_launch_overlay(void) {
+    if (!launch_pending) return;
+    fill_rect(0, 0, SCREEN_W, SCREEN_H, rgba(0, 0, 0, 200));
+    text_draw_center(F_TITLE, launch_msg, 240, launch_sub[0] ? 112 : 124, WHITE);
+    if (launch_sub[0]) text_draw_center(F_BODY, launch_sub, 240, 140, DIM);
+    if (launch_blocked) {
+        text_draw_center(F_SMALL, "Press ○ to go back", 240, 172, FAINT);
+        if (launch_frames++ > 0 && (P(CIRCLE) || P(CROSS))) launch_pending = NULL;
+        return;
+    }
+    /* draw the message for a couple of frames, then hand over to ARK */
+    if (++launch_frames == 3) {
+        int r;
+        save_recent(launch_pending);
+        if (launch_pending->kind == K_ROM && launch_core) r = launch_rom(launch_core, launch_argv0, launch_pending->path);
+        else r = launch_game(launch_pending);
+        if (r < 0) { snprintf(launch_msg, sizeof launch_msg, "Couldn't start that. Press ○."); launch_sub[0] = 0; }
+    }
+    if (launch_frames > 3 && P(CIRCLE)) launch_pending = NULL;
 }
 
 
@@ -626,93 +756,306 @@ static void update_claude(void) {
 }
 
 /* ---------- GAMES ---------- */
-static const char *TAB_NAMES[TAB_COUNT] = { "PSP", "PlayStation", "Emulators", "Apps" };
-static const char *TAB_EMPTY[TAB_COUNT] = {
-    "No PSP games yet. Put .iso or .cso files in the ISO folder.",
-    "No PlayStation games yet. PS1 EBOOTs go in PSP/GAME.",
-    "No emulators found in PSP/GAME.",
-    "No other apps found in PSP/GAME.",
-};
-static int g_tab, g_sel[TAB_COUNT];
-static float g_scroll;           /* smooth scroll, in pixels */
-static int tab_list[MAX_GAMES], tab_n;
+/* Two levels: a home (Recently Played + a card per console) and a shelf per
+   console. PSP/PS1/Emulators/Apps shelves are icon grids; ROM shelves are an
+   A–Z list with box art beside it, which works far better for hundreds of ROMs. */
+enum { GV_HOME, GV_SHELF };
+static int gv = GV_HOME;
+static int *shelf[C_COUNT], shelf_n[C_COUNT];
+static int shelves[C_COUNT], nshelves, shelves_built;
+static int gh_row;                 /* 0 = recents, 1 = console cards */
+static int gh_recent, gh_card;
+static float gh_scroll, gh_rscroll;
+static int g_con;                  /* current shelf's console */
+static int g_sel[C_COUNT];
+static float g_scroll;
+static Game *g_preview;
 
-static void build_tab(void) {
-    tab_n = 0;
-    for (int i = 0; i < library_count(); i++) if (kind_tab(library_get(i)->kind) == (Tab)g_tab) tab_list[tab_n++] = i;
-    if (g_sel[g_tab] >= tab_n) g_sel[g_tab] = tab_n ? tab_n - 1 : 0;
+static void build_shelves(void) {
+    if (shelves_built || !library_ready()) return;
+    for (int c = 0; c < C_COUNT; c++) { shelf_n[c] = 0; free(shelf[c]); shelf[c] = NULL; }
+    int n = library_count();
+    for (int i = 0; i < n; i++) shelf_n[library_get(i)->console]++;
+    for (int c = 0; c < C_COUNT; c++) { if (shelf_n[c]) shelf[c] = malloc(shelf_n[c] * sizeof(int)); shelf_n[c] = 0; }
+    for (int i = 0; i < n; i++) { int c = library_get(i)->console; if (shelf[c]) shelf[c][shelf_n[c]++] = i; }
+    nshelves = 0;
+    for (int c = 0; c < C_COUNT; c++) if (shelf_n[c]) shelves[nshelves++] = c;
+    resolve_recents();
+    gh_row = nrecent_g ? 0 : 1;
+    shelves_built = 1;
 }
 
+static int is_grid_shelf(int c) { return c == C_PSP || c == C_PS1 || c == C_EMUS || c == C_APPS; }
+
+static void fmt_count(char *out, int len, int n) {
+    if (n >= 1000) snprintf(out, len, "%d,%03d %s", n / 1000, n % 1000, "games");
+    else snprintf(out, len, n == 1 ? "%d game" : "%d games", n);
+}
+
+static int game_total(void) {
+    int t = 0;
+    for (int c = 0; c < C_COUNT; c++) if (c != C_EMUS && c != C_APPS) t += shelf_n[c];
+    return t;
+}
+
+/* -- home -- */
+#define GH_TW 92
+#define GH_TH 51
+#define GH_CW 104
+#define GH_CH 40
+#define GH_CARDS_Y 158
+#define GH_CROWH 48
+
+static void draw_games_home(void) {
+    char sub[40]; fmt_count(sub, sizeof sub, game_total());
+    header("Games", sub);
+    SDL_Rect clip = { 0, 49, SCREEN_W, SCREEN_H - 24 - 49 };
+    SDL_RenderSetClipRect(g_ren, &clip);
+
+    float target = 0;
+    if (gh_row == 1) { int r = gh_card / 4; target = r >= 1 ? (r - 1) * GH_CROWH + 108 : 0; if (!nrecent_g && r < 2) target = 0; }
+    gh_scroll += (target - gh_scroll) * 0.25f;
+    int oy = -(int)gh_scroll;
+
+    text_draw(F_SMALL, "RECENTLY PLAYED", 20, 52 + oy, FAINT);
+    if (!nrecent_g) {
+        text_draw(F_BODY, "Games you play show up here.", 20, 84 + oy, DIM);
+    } else {
+        float rt = gh_recent > 3 ? (gh_recent - 3) * (GH_TW + 12) : 0;
+        gh_rscroll += (rt - gh_rscroll) * 0.25f;
+        for (int i = 0; i < nrecent_g; i++) {
+            Game *g = recent_g[i];
+            int x = 20 + i * (GH_TW + 12) - (int)gh_rscroll, y = 70 + oy;
+            if (x + GH_TW < 0 || x > SCREEN_W) { game_tex_drop(g); continue; }
+            int on = gh_row == 0 && i == gh_recent;
+            if (on) fill_rrect(x - 4, y - 4, GH_TW + 8, GH_TH + 8, 11, rgba(255, 255, 255, 230));
+            draw_game_art(g, x, y, GH_TW, GH_TH);
+            char line[96]; text_fit(F_SMALL, g->title, GH_TW, line, sizeof line);
+            text_draw(F_SMALL, line, x, y + GH_TH + 6, on ? WHITE : DIM);
+        }
+    }
+
+    text_draw(F_SMALL, "LIBRARY", 20, GH_CARDS_Y - 17 + oy, FAINT);
+    for (int k = 0; k < nshelves; k++) {
+        int c = shelves[k], r = k / 4, col = k % 4;
+        int x = 20 + col * (GH_CW + 8), y = GH_CARDS_Y + r * GH_CROWH + oy;
+        if (y > SCREEN_H || y + GH_CH < 40) continue;
+        int on = gh_row == 1 && k == gh_card;
+        if (on) fill_rrect(x - 4, y - 4, GH_CW + 8, GH_CH + 8, 13, rgba(255, 255, 255, 230));
+        console_tile(c, x, y, GH_CW, GH_CH, 10);
+        const char *nm = text_width(F_BODY_B, CONSOLES[c].name) <= GH_CW - 16 ? CONSOLES[c].name : CONSOLES[c].shortname;
+        char line[48]; text_fit(F_BODY_B, nm, GH_CW - 16, line, sizeof line);
+        text_draw(F_BODY_B, line, x + 9, y + 5, WHITE);
+        char cnt[32];
+        if (c == C_EMUS || c == C_APPS) snprintf(cnt, sizeof cnt, "%d", shelf_n[c]);
+        else fmt_count(cnt, sizeof cnt, shelf_n[c]);
+        text_draw(F_SMALL, cnt, x + 9, y + 23, rgba(255, 255, 255, 200));
+    }
+    SDL_RenderSetClipRect(g_ren, NULL);
+    const char *h[][2] = { { "x", gh_row == 0 ? "Play" : "Open" }, { "o", "Home" } };
+    hint_bar(h, 2);
+}
+
+static void open_shelf(int c) {
+    gv = GV_SHELF; g_con = c; g_scroll = 0;
+    if (g_sel[c] >= shelf_n[c]) g_sel[c] = 0;
+}
+
+static void update_games_home(void) {
+    if (P(CIRCLE)) { screen = S_HOME; return; }
+    if (!nshelves) return;
+    if (gh_row == 0) {
+        if (P(LEFT) && gh_recent > 0) gh_recent--;
+        if (P(RIGHT) && gh_recent < nrecent_g - 1) gh_recent++;
+        if (P(DOWN)) gh_row = 1;
+        if (P(CROSS) && nrecent_g) start_game(recent_g[gh_recent]);
+    } else {
+        if (P(LEFT) && gh_card > 0) gh_card--;
+        if (P(RIGHT) && gh_card < nshelves - 1) gh_card++;
+        if (P(DOWN)) { if (gh_card + 4 < nshelves) gh_card += 4; else if (gh_card / 4 < (nshelves - 1) / 4) gh_card = nshelves - 1; }
+        if (P(UP)) { if (gh_card >= 4) gh_card -= 4; else if (nrecent_g) gh_row = 0; }
+        if (P(CROSS)) open_shelf(shelves[gh_card]);
+    }
+}
+
+/* -- one console -- */
 #define G_COLS 3
 #define G_TW 140
 #define G_TH 78
 #define G_ROWH 100
 #define G_TOP 58
+#define L_ROWH 24
+#define L_TOP 50
+#define L_ROWS 8
+
+static void shelf_switch(int dir) {
+    int k = 0;
+    for (int i = 0; i < nshelves; i++) if (shelves[i] == g_con) k = i;
+    k = (k + dir + nshelves) % nshelves;
+    if (g_preview) { game_tex_drop(g_preview); g_preview = NULL; }
+    open_shelf(shelves[k]);
+    gh_card = k; gh_row = 1;
+}
+
+static void draw_shelf_grid(int n, const int *list, int sel) {
+    int row = sel / G_COLS;
+    float target = row > 0 ? (row - 0.5f) * G_ROWH : 0;
+    float maxs = ((n - 1) / G_COLS - 1) * (float)G_ROWH; if (maxs < 0) maxs = 0;
+    if (target > maxs) target = maxs;
+    g_scroll += (target - g_scroll) * 0.25f;
+    SDL_Rect clip = { 0, G_TOP - 8, SCREEN_W, SCREEN_H - 24 - (G_TOP - 8) };
+    SDL_RenderSetClipRect(g_ren, &clip);
+    for (int k = 0; k < n; k++) {
+        Game *g = library_get(list[k]);
+        int r = k / G_COLS, c = k % G_COLS;
+        int gx = 18 + c * (G_TW + 12), gy = G_TOP + r * G_ROWH - (int)g_scroll;
+        if (gy + G_ROWH < G_TOP - 10 || gy > SCREEN_H) { if (g->tex || g->icon_state) game_tex_drop(g); continue; }
+        if (k == sel) fill_rrect(gx - 5, gy - 5, G_TW + 10, G_TH + 10, 12, rgba(255, 255, 255, 230));
+        draw_game_art(g, gx, gy, G_TW, G_TH);
+        char line[96]; text_fit(F_SMALL, g->title, G_TW, line, sizeof line);
+        text_draw_center(F_SMALL, line, gx + G_TW / 2, gy + G_TH + 6, k == sel ? WHITE : DIM);
+    }
+    SDL_RenderSetClipRect(g_ren, NULL);
+}
+
+static char letter_of(const char *t) {
+    char c = (char)toupper((unsigned char)t[0]);
+    return (c >= 'A' && c <= 'Z') ? c : '#';
+}
+
+static void draw_shelf_list(int n, const int *list, int sel) {
+    float target = sel - L_ROWS / 2;
+    if (target > n - L_ROWS) target = (float)(n - L_ROWS);
+    if (target < 0) target = 0;
+    g_scroll += (target - g_scroll) * 0.3f;
+    int first = (int)g_scroll;
+    float frac = g_scroll - first;
+    SDL_Rect clip = { 0, L_TOP - 2, 290, L_ROWS * L_ROWH + 4 };
+    SDL_RenderSetClipRect(g_ren, &clip);
+    for (int r = -1; r <= L_ROWS; r++) {
+        int k = first + r; if (k < 0 || k >= n) continue;
+        Game *g = library_get(list[k]);
+        int y = L_TOP + (int)((r - frac) * L_ROWH);
+        char line[96];
+        if (k == sel) {
+            fill_rrect(12, y, 268, L_ROWH - 2, 8, WHITE);
+            text_fit(F_BODY_B, g->title, 248, line, sizeof line);
+            text_draw(F_BODY_B, line, 22, y + 4, INK);
+        } else {
+            text_fit(F_BODY, g->title, 248, line, sizeof line);
+            text_draw(F_BODY, line, 22, y + 4, WHITE);
+        }
+    }
+    SDL_RenderSetClipRect(g_ren, NULL);
+    /* scroll bar with the current letter */
+    if (n > L_ROWS) {
+        int track = L_ROWS * L_ROWH - 4, th = track * L_ROWS / n; if (th < 14) th = 14;
+        int ty = L_TOP + (int)((track - th) * (g_scroll / (n - L_ROWS)));
+        fill_rrect(284, L_TOP, 3, track, 1, rgba(255, 255, 255, 30));
+        fill_rrect(284, ty, 3, th, 1, rgba(255, 255, 255, 140));
+    }
+
+    /* preview: box art and how it will open */
+    Game *g = library_get(list[sel]);
+    if (g_preview && g_preview != g) game_tex_drop(g_preview);
+    g_preview = g;
+    draw_game_art(g, 300, L_TOP, 164, 128);
+    char line[96];
+    text_fit(F_BODY_B, g->title, 164, line, sizeof line);
+    text_draw(F_BODY_B, line, 300, L_TOP + 136, WHITE);
+    const char *core, *argv0; Game *fb; char how[96];
+    if (library_rom_launcher(g->console, &core, &argv0, &fb)) {
+        const char *slash = strrchr(core, '/');
+        snprintf(how, sizeof how, "%s", slash ? slash + 1 : core);
+        char *u = strstr(how, "_libretro"); if (u) *u = 0; else { char *d = strrchr(how, '.'); if (d) *d = 0; }
+        char tmp[96]; snprintf(tmp, sizeof tmp, "Plays in %s", how); snprintf(how, sizeof how, "%s", tmp);
+    } else if (fb) snprintf(how, sizeof how, "Opens %s", fb->title);
+    else snprintf(how, sizeof how, "No emulator for this yet");
+    text_fit(F_SMALL, how, 164, line, sizeof line);
+    text_draw(F_SMALL, line, 300, L_TOP + 156, DIM);
+    char pos[32]; snprintf(pos, sizeof pos, "%c  ·  %d of %d", letter_of(g->title), sel + 1, n);
+    text_draw(F_SMALL, pos, 300, L_TOP + 172, FAINT);
+}
+
+static void draw_shelf(void) {
+    int c = g_con, n = shelf_n[c];
+    char sub[40];
+    if (c == C_EMUS || c == C_APPS) snprintf(sub, sizeof sub, "%d", n); else fmt_count(sub, sizeof sub, n);
+    header(CONSOLES[c].name, sub);
+    if (!n) return;
+    if (g_sel[c] >= n) g_sel[c] = n - 1;
+    if (is_grid_shelf(c)) draw_shelf_grid(n, shelf[c], g_sel[c]);
+    else draw_shelf_list(n, shelf[c], g_sel[c]);
+    if (is_grid_shelf(c)) {
+        const char *h[][2] = { { "x", c == C_EMUS || c == C_APPS ? "Open" : "Play" }, { "-", "L / R  Console" }, { "o", "Back" } };
+        hint_bar(h, 3);
+    } else {
+        const char *h[][2] = { { "x", "Play" }, { "-", "← →  A–Z" }, { "-", "L / R  Console" }, { "o", "Back" } };
+        hint_bar(h, 4);
+    }
+}
+
+static void update_shelf(void) {
+    int c = g_con, n = shelf_n[c], *sel = &g_sel[c];
+    if (P(CIRCLE)) {
+        if (g_preview) { game_tex_drop(g_preview); g_preview = NULL; }
+        gv = GV_HOME; return;
+    }
+    if (P(LTRIGGER)) { shelf_switch(-1); return; }
+    if (P(RTRIGGER)) { shelf_switch(1); return; }
+    if (!n) return;
+    if (is_grid_shelf(c)) {
+        if (P(LEFT) && *sel > 0) (*sel)--;
+        if (P(RIGHT) && *sel < n - 1) (*sel)++;
+        if (P(UP) && *sel >= G_COLS) *sel -= G_COLS;
+        if (P(DOWN) && *sel + G_COLS < n) *sel += G_COLS;
+        else if (P(DOWN) && *sel / G_COLS < (n - 1) / G_COLS) *sel = n - 1;
+    } else {
+        if (P(UP) && *sel > 0) (*sel)--;
+        if (P(DOWN) && *sel < n - 1) (*sel)++;
+        /* ←/→ jump to the previous / next letter */
+        if (P(RIGHT)) {
+            char cur = letter_of(library_get(shelf[c][*sel])->title);
+            int k = *sel; while (k < n - 1 && letter_of(library_get(shelf[c][k])->title) == cur) k++;
+            *sel = k;
+        }
+        if (P(LEFT) && *sel > 0) {
+            char cur = letter_of(library_get(shelf[c][*sel])->title);
+            int k = *sel;
+            if (k > 0 && letter_of(library_get(shelf[c][k - 1])->title) != cur) cur = letter_of(library_get(shelf[c][--k])->title);
+            while (k > 0 && letter_of(library_get(shelf[c][k - 1])->title) == cur) k--;
+            *sel = k;
+        }
+    }
+    if (P(CROSS)) start_game(library_get(shelf[c][*sel]));
+}
 
 static void draw_games(void) {
-    header("Games", NULL);
-    /* category pills */
-    int x = 118;
-    for (int t = 0; t < TAB_COUNT; t++) {
-        int w = text_width(F_SMALL, TAB_NAMES[t]) + 20;
-        if (t == g_tab) fill_rrect(x, 24, w, 20, 10, WHITE);
-        else fill_rrect(x, 24, w, 20, 10, GLASS);
-        text_draw_center(F_SMALL, TAB_NAMES[t], x + w / 2, 28, t == g_tab ? INK : DIM);
-        x += w + 6;
-    }
-
+    art_budget = 1;
     if (!library_ready()) {
-        text_draw_center(F_TITLE, "Finding your games…", 240, 120, WHITE);
-        text_draw_center(F_BODY, "This takes a few seconds with a big collection.", 240, 146, DIM);
+        header("Games", NULL);
+        text_draw_center(F_TITLE, "Finding your games…", 240, 112, WHITE);
+        char m[64]; snprintf(m, sizeof m, "%d found so far", library_progress());
+        text_draw_center(F_BODY, m, 240, 140, DIM);
+        text_draw_center(F_SMALL, "The first scan of a big collection takes a while. After that it's quick.", 240, 166, FAINT);
         return;
     }
-    build_tab();
-    if (!tab_n) {
-        text_draw_center(F_BODY, TAB_EMPTY[g_tab], 240, 130, DIM);
-    } else {
-        int sel = g_sel[g_tab], row = sel / G_COLS;
-        float target = row > 0 ? (row - 0.5f) * G_ROWH : 0;
-        float maxs = ((tab_n - 1) / G_COLS - 1) * (float)G_ROWH; if (maxs < 0) maxs = 0;
-        if (target > maxs) target = maxs;
-        g_scroll += (target - g_scroll) * 0.25f;
-
-        SDL_Rect clip = { 0, G_TOP - 6, SCREEN_W, SCREEN_H - 24 - (G_TOP - 6) };
-        SDL_RenderSetClipRect(g_ren, &clip);
-        for (int k = 0; k < tab_n; k++) {
-            Game *g = library_get(tab_list[k]);
-            int r = k / G_COLS, c = k % G_COLS;
-            int gx = 18 + c * (G_TW + 12), gy = G_TOP + r * G_ROWH - (int)g_scroll;
-            if (gy + G_ROWH < G_TOP - 10 || gy > SCREEN_H) {
-                /* off screen: free the texture to save memory */
-                if (g->tex) { SDL_DestroyTexture((SDL_Texture *)g->tex); g->tex = NULL; }
-                continue;
-            }
-            if (k == sel) {
-                fill_rrect(gx - 5, gy - 5, G_TW + 10, G_TH + 10, 12, rgba(255, 255, 255, 230));
-            }
-            draw_game_art(g, gx, gy, G_TW, G_TH);
-            char line[64]; text_fit(F_SMALL, g->title, G_TW, line, sizeof line);
-            text_draw_center(F_SMALL, line, gx + G_TW / 2, gy + G_TH + 6, k == sel ? WHITE : DIM);
-        }
-        SDL_RenderSetClipRect(g_ren, NULL);
+    build_shelves();
+    if (!nshelves) {
+        header("Games", NULL);
+        text_draw_center(F_TITLE, "No games found", 240, 100, WHITE);
+        text_draw_center(F_BODY, "PSP games go in ISO/, homebrew in PSP/GAME/,", 240, 130, DIM);
+        text_draw_center(F_BODY, "and ROMs in ROMS/ (one folder per console).", 240, 148, DIM);
+        const char *h[][2] = { { "o", "Home" } };
+        hint_bar(h, 1);
+        return;
     }
-    const char *h[][2] = { { "x", "Play" }, { "-", "L / R  Category" }, { "o", "Home" } };
-    hint_bar(h, 3);
+    if (gv == GV_HOME) draw_games_home(); else draw_shelf();
 }
 
 static void update_games(void) {
-    if (P(CIRCLE)) { screen = S_HOME; return; }
-    if (P(LTRIGGER)) { g_tab = (g_tab + TAB_COUNT - 1) % TAB_COUNT; g_scroll = 0; }
-    if (P(RTRIGGER)) { g_tab = (g_tab + 1) % TAB_COUNT; g_scroll = 0; }
-    if (!library_ready()) return;
-    build_tab();
-    int *sel = &g_sel[g_tab];
-    if (P(LEFT) && *sel > 0) (*sel)--;
-    if (P(RIGHT) && *sel < tab_n - 1) (*sel)++;
-    if (P(UP) && *sel >= G_COLS) *sel -= G_COLS;
-    if (P(DOWN) && *sel + G_COLS < tab_n) *sel += G_COLS;
-    else if (P(DOWN) && *sel / G_COLS < (tab_n - 1) / G_COLS) *sel = tab_n - 1;
-    if (P(CROSS) && tab_n) start_game(library_get(tab_list[*sel]));
+    if (!library_ready() || !shelves_built) { if (P(CIRCLE)) screen = S_HOME; return; }
+    if (gv == GV_HOME) update_games_home(); else update_shelf();
 }
 
 /* ---------- MUSIC ---------- */
@@ -722,38 +1065,6 @@ static int m_tab;                    /* 0 = On this PSP, 1 = Spotify */
 static int m_view = MV_ALBUMS, m_album_sel, m_track_sel, m_track_scroll;
 static float m_scroll;
 
-/* Album art -> small texture (PSP textures must be <= 512px, so scale down). */
-static SDL_Texture *tex_from_image(const unsigned char *bytes, int len, int size) {
-    SDL_Surface *img = IMG_Load_RW(SDL_RWFromConstMem(bytes, len), 1);
-    if (!img) return NULL;
-    SDL_Surface *dst = SDL_CreateRGBSurfaceWithFormat(0, size, size, 32, SDL_PIXELFORMAT_ABGR8888);
-    SDL_Texture *t = NULL;
-    SDL_Surface *src = dst ? SDL_ConvertSurfaceFormat(img, SDL_PIXELFORMAT_ABGR8888, 0) : NULL;
-    if (src) {
-        /* area-average downscale: each output pixel is the mean of the source pixels it covers */
-        const Uint8 *sp = src->pixels; Uint8 *dp = dst->pixels;
-        for (int y = 0; y < size; y++) {
-            int y0 = y * src->h / size, y1 = (y + 1) * src->h / size; if (y1 <= y0) y1 = y0 + 1;
-            for (int x = 0; x < size; x++) {
-                int x0 = x * src->w / size, x1 = (x + 1) * src->w / size; if (x1 <= x0) x1 = x0 + 1;
-                unsigned acc[4] = { 0, 0, 0, 0 }, n = 0;
-                for (int yy = y0; yy < y1; yy++) {
-                    const Uint8 *row = sp + yy * src->pitch + x0 * 4;
-                    for (int xx = x0; xx < x1; xx++, row += 4) { acc[0] += row[0]; acc[1] += row[1]; acc[2] += row[2]; acc[3] += row[3]; n++; }
-                }
-                Uint8 *o = dp + y * dst->pitch + x * 4;
-                for (int c = 0; c < 4; c++) o[c] = (Uint8)(acc[c] / n);
-            }
-        }
-        SDL_FreeSurface(src);
-        t = SDL_CreateTextureFromSurface(g_ren, dst);
-    }
-    if (dst) SDL_FreeSurface(dst);
-    SDL_FreeSurface(img);
-    return t;
-}
-
-static int art_budget;   /* decode at most one cover per frame to keep scrolling smooth */
 static SDL_Texture *album_tex(Album *a) {
     if (a->tex || art_budget <= 0) return (SDL_Texture *)a->tex;
     if (music_album_art(a)) {
@@ -1255,12 +1566,13 @@ int main(int argc, char *argv[]) {
     music_audio_init();
 
     load_recent();
+    char libcache[200]; snprintf(libcache, sizeof libcache, "%slibrary.cache", data_dir);
 #ifdef __PSP__
-    library_scan_async("ms0:/", "Pocket");
+    library_scan_async("ms0:/", "Pocket", libcache, cfgpath);
     music_scan_async("ms0:/MUSIC");
 #else
     music_scan_async("ms0/MUSIC");
-    library_scan_async("ms0/", "Pocket");
+    library_scan_async("ms0/", "Pocket", libcache, cfgpath);
 #endif
 
     jobs_start();
@@ -1289,7 +1601,8 @@ int main(int argc, char *argv[]) {
         music_update();
 
         input_update();
-        if (input_target == IN_NONE) {
+        build_shelves();
+        if (input_target == IN_NONE && !launch_pending) {
             switch (screen) {
             case S_HOME: update_home(); break;
             case S_TODAY: update_today(); break;
@@ -1312,16 +1625,7 @@ int main(int argc, char *argv[]) {
         case S_GAMES: draw_games(); break;
         case S_MUSIC: draw_music(); break;
         }
-        if (launch_pending) {
-            fill_rect(0, 0, SCREEN_W, SCREEN_H, rgba(0, 0, 0, 200));
-            text_draw_center(F_TITLE, launch_msg, 240, 124, WHITE);
-            /* draw the message for a couple of frames, then hand over to ARK */
-            if (++launch_frames == 3) {
-                save_recent(launch_pending);
-                if (launch_game(launch_pending) < 0) snprintf(launch_msg, sizeof launch_msg, "Couldn't start that game. Press ○.");
-            }
-            if (launch_frames > 3 && P(CIRCLE)) launch_pending = NULL;
-        }
+        draw_launch_overlay();
         /* simple open animation: fade in from black */
         if (anim_t < 1.f) { fill_rect(0, 0, SCREEN_W, SCREEN_H, rgba(0, 0, 0, (Uint8)(160 * (1.f - anim_t)))); anim_t += 0.12f; }
         SDL_RenderPresent(ren);

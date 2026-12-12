@@ -56,6 +56,23 @@ int launch_game(const Game *g) {
     }
 }
 
+/* Same hand-off RetroArch uses between its own cores (frontend_psp_exec):
+   run the core EBOOT with argv = { RetroArch's EBOOT.PBP, rom }. */
+int launch_rom(const char *core, const char *argv0, const char *rom) {
+    static char file[256], args[512];
+    struct SceKernelLoadExecVSHParam p;
+    memset(&p, 0, sizeof p);
+    p.size = sizeof p;
+    snprintf(file, sizeof file, "%s", core);
+    int a = snprintf(args, sizeof args, "%s", argv0) + 1;
+    if (a >= (int)sizeof args) return -1;
+    int b = snprintf(args + a, sizeof args - a, "%s", rom) + 1;
+    if (a + b > (int)sizeof args) return -1;
+    p.key = "game";
+    p.argp = args; p.args = a + b;
+    return sctrlKernelLoadExecVSHWithApitype(HOMEBREW_RUNLEVEL, file, &p);
+}
+
 int launch_recovery(const char *ark_dir) {
     struct SceKernelLoadExecVSHParam p;
     memset(&p, 0, sizeof p);

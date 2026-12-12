@@ -79,4 +79,24 @@ make_pbp(out / "PSP/GAME/NESEMU/EBOOT.PBP", "NES Emulator", "MG", (200, 50, 50))
 make_pbp(out / "PSP/GAME/GBAEMU/EBOOT.PBP", "gpSP Kai (GBA)", "MG", (90, 90, 160))
 make_pbp(out / "PSP/GAME/MUSIC/EBOOT.PBP", "Music Player", "MG", (40, 160, 160))
 make_pbp(out / "PSP/GAME/Pocket/EBOOT.PBP", "Pocket", "MG", (0, 0, 0))     # must be skipped
+
+# ROMs (contents are junk; only names and folders matter) and RetroArch with a few cores
+def touch(rel, data=b"\0" * 64):
+    f = out / rel; f.parent.mkdir(parents=True, exist_ok=True); f.write_bytes(data)
+touch("ROMS/NES/Super Plumber (USA) [!].nes")
+touch("ROMS/NES/Another Quest.nes")
+touch("ROMS/Game Boy Advance/Pocket Quest (Europe).gba")
+art = Image.new("RGB", (300, 420), (200, 60, 120)); b = io.BytesIO(); art.save(b, "PNG")
+touch("ROMS/Game Boy Advance/Pocket Quest (Europe).png", b.getvalue())   # box art beside the ROM
+touch("ROMS/Sega Genesis/Hedge Run.bin")                                 # .bin: console from folder
+touch("ROMS/Nintendo - Super Nintendo Entertainment System/Star Pilot (USA).sfc")
+touch("ROMS/Arcade/fightr.zip")
+touch("ROMS/unsorted.zip")                                               # no folder hint: skipped
+touch("ROMS/NES/notes.txt")                                              # not a ROM
+touch("PSP/GAME/NESEMU/ROMS/Castle Hop.nes")                             # ROM inside an emulator folder
+make_pbp(out / "PSP/GAME/RetroArch/EBOOT.PBP", "RetroArch", "MG", (60, 60, 60))
+for core in ("fceumm_libretro.PBP", "snes9x_libretro.PBP", "snes9x2005_libretro.PBP", "gpsp_libretro.PBP"):
+    touch(f"PSP/GAME/RetroArch/CORES/{core}")
+(out / "PSP/GAME/Pocket").mkdir(parents=True, exist_ok=True)
+(out / "PSP/GAME/Pocket/config.txt").write_text("bridge=1.2.3.4\nemu.arcade=ms0:/PSP/GAME/FBA/EBOOT.PBP\n")
 print("fixtures in", out)

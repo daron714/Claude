@@ -5,8 +5,8 @@ Pocket is a homebrew app for a PSP running custom firmware (built for a PSP-3000
 | Home | Today |
 |---|---|
 | ![Home](docs/home.png) | ![Today](docs/today_focus.png) |
-| **Games** | **Emulators** |
-| ![Games](docs/games.png) | ![Emulators](docs/emulators.png) |
+| **Games** | **A console** |
+| ![Games](docs/games.png) | ![NES](docs/games_console.png) |
 | **Music** | **Spotify (remote)** |
 | ![Music](docs/music_now.png) | ![Spotify](docs/spotify.png) |
 | **Remote** | **Claude** |
@@ -36,10 +36,12 @@ So the PSP only draws the screens and sends button presses. The bridge does ever
 - ✅ The PSP app compiles to a working `EBOOT.PBP` using the official open-source PSP SDK.
 - ✅ Every screen has been rendered and checked. The screenshots above come from the real UI code.
 - ✅ Every bridge endpoint has been tested.
-- ✅ The game library scanner passes its tests (`psp/tests/run_tests.sh`). It reads titles and icons from ISO files, compressed CSO files, PS1 games, emulators and other homebrew.
+- ✅ The game library scanner passes its tests (`psp/tests/run_tests.sh`). It reads titles and icons from ISO files, compressed CSO files, PS1 games, emulators and other homebrew, sorts ROMs by console (by extension and by folder name), finds RetroArch cores, loads box art, and reuses its cache on the next start.
 - ✅ The music scanner passes its tests (tags, album art, ID3v1, untagged files), and the Spotify bridge code passes unit tests against a mocked Spotify.
-- ⚠️ **Not yet tested on a real PSP.** These three parts need your device to confirm:
+- ⚠️ **Not yet tested on a real PSP.** These parts need your device to confirm:
   - **Starting a game.** This calls ARK-4's own launch functions, copied step for step from ARK's built-in menu.
+  - **Starting a ROM in RetroArch.** This hands RetroArch the ROM the same way RetroArch passes one between its own cores.
+  - How long the first scan takes with your full collection
   - Wi-Fi connecting
   - The on-screen keyboard
   - The built-in mic
@@ -127,22 +129,64 @@ Or set `SETTINGS.TXT` back to `off`. If anything ever goes wrong, put the backed
 
 ## Your games
 
-Pocket finds these automatically each time it opens:
+Pocket reads your memory stick (an SD card in an adapter counts as the memory stick) and sorts everything by console. **Games** opens with **Recently Played** (your last 20) and a card for each console. Open a console to see its whole library:
 
-| Where on the memory stick | Shows up as |
+- **PSP, PlayStation, Emulators and Apps** are shown as icon grids.
+- **Every other console** is an A–Z list with box art beside it, which is much faster to get through when you have hundreds of ROMs. **←/→** jump a letter, and **L/R** move to the next console.
+
+| Put this on the memory stick | It shows up under |
 |---|---|
-| `ISO/` (and one level of subfolders): `.iso`, `.cso` | **PSP** (with the game's real icon and title) |
-| `ISO/`: `.zso`, `.dax`, `.jso` | **PSP** (with a placeholder icon) |
+| `ISO/` (plus one level of subfolders): `.iso` `.cso` `.zso` `.dax` `.jso` | **PSP** (`.iso` and `.cso` show their real icon) |
 | `PSP/GAME/*/EBOOT.PBP` from a PS1 game | **PlayStation** |
 | `PSP/GAME/*/EBOOT.PBP` from a PSN game | **PSP** |
-| `PSP/GAME/*/EBOOT.PBP`, name looks like an emulator (NES, SNES, GBA, Genesis, MAME, N64…) | **Emulators** |
-| Any other homebrew in `PSP/GAME/` | **Apps** |
+| `PSP/GAME/*/EBOOT.PBP` whose name looks like an emulator | **Emulators** |
+| Other homebrew in `PSP/GAME/` | **Apps** |
+| ROMs in `ROMS/` (up to 4 folders deep) or inside an emulator's own folder | **Their console** (see below) |
 
-On Home, press **△** to resume the last game you played.
+**How Pocket tells consoles apart:**
+- **By file extension:**
+  - NES: `.nes` `.fds`
+  - SNES: `.sfc` `.smc`
+  - N64: `.n64` `.z64` `.v64`
+  - Game Boy: `.gb`, Game Boy Color: `.gbc`, Game Boy Advance: `.gba`
+  - Genesis: `.md` `.gen` `.smd`
+  - Master System: `.sms`, Game Gear: `.gg`
+  - TurboGrafx-16: `.pce`
+  - Neo Geo Pocket: `.ngp` `.ngc`
+  - WonderSwan: `.ws` `.wsc`
+  - Atari 2600: `.a26`, Atari 7800: `.a78`, Lynx: `.lnx`
+- **By folder name:** `.zip`, `.7z`, `.bin` and `.rom` could be anything, so Pocket uses the name of the folder they're in. Names like `ROMS/Arcade/`, `ROMS/Genesis/`, `ROMS/Game Boy Advance/` or RetroArch-style `Nintendo - Super Nintendo Entertainment System` all work. **A `.zip` that isn't in a named console folder is skipped**, so keep one folder per console.
+- **Titles:** names are tidied, so "Super Game (USA) (Rev 1) [!].sfc" shows as "Super Game".
 
-**An honest limit on ROMs:**
-- Pocket opens your emulators, but it can't start a specific ROM inside one. Each emulator has its own file browser, and most don't accept a ROM to start with.
-- If there's a particular emulator you live in, tell me which one. Some can be pointed at a ROM, and I can add per-emulator support.
+**Box art for ROMs (optional).** Either:
+- put a `.png` or `.jpg` with the same name next to the ROM, or
+- use RetroArch's thumbnail packs in `PSP/RETROARCH/THUMBNAILS/<system>/Named_Boxarts/`.
+
+Keep images around 300 px or smaller. Big images load slowly.
+
+**Playing ROMs: install RetroArch.** Pocket opens ROMs **directly** in RetroArch for PSP. It finds RetroArch in `PSP/GAME/` and picks the best PSP core for each console:
+
+| Console | Core used (first one installed) |
+|---|---|
+| NES | fceumm, nestopia, quicknes |
+| SNES | snes9x2005, snes9x2002, snes9x2010, snes9x |
+| Game Boy / Color | gambatte, gearboy, tgbdual |
+| GBA | gpsp, mgba |
+| Genesis / Master System / Game Gear | picodrive, genesis_plus_gx |
+| TurboGrafx-16 | mednafen_pce_fast |
+| Neo Geo Pocket / WonderSwan | mednafen_ngp / mednafen_wswan |
+| Atari 2600 / 7800 / Lynx | stella / prosystem / handy |
+| Arcade | fbalpha2012, fbneo, mame2003, mame2000 |
+
+When you quit RetroArch, ARK brings you back to Pocket.
+
+- **No core for a console, but an emulator for it is installed** (say DaedalusX64 for N64): Pocket opens that emulator and tells you which game to pick from its menu.
+- **No emulator at all:** Pocket tells you what to install.
+- **Choosing your own emulator for a console:** add a line like `emu.gba=ms0:/PSP/GAME/MyGBA/EBOOT.PBP` to `config.txt`. Pocket passes the ROM path to that EBOOT. Only some standalone emulators read it; the rest just open their menu.
+
+**PS1 games** must be EBOOTs (PSP/GAME); `.bin/.cue` PS1 discs aren't playable on a PSP without converting them first.
+
+**Speed:** the first scan reads every ISO, which takes a while with a big collection. After that, titles come from `library.cache` in Pocket's folder, so later startups only list the folders. Icons and box art load in the background as you scroll.
 
 ## Music
 
@@ -194,7 +238,8 @@ Pick one fix:
 | Where | Controls |
 |---|---|
 | Home | ←/→ pick an app, × open, △ resume last game |
-| Games | D-pad move, × play, L/R switch category, ○ home |
+| Games | ↑/↓/←/→ between Recently Played and consoles, × play / open, ○ home |
+| A console | ↑/↓ move, ←/→ jump a letter (lists), × play, L/R previous/next console, ○ back |
 | Today | ↑/↓ move, × mark done, △ new reminder (keyboard), □ refresh, ○ home |
 | Remote | D-pad = TV D-pad, × OK, ○ Back, △ Home, □ Play/Pause, R/L volume, L+R mute, SELECT power, **START** returns home |
 | Music | D-pad move, × play/open, △ shuffle all, SELECT Now Playing, L/R switch to Spotify, ○ back |
@@ -222,8 +267,8 @@ psp-cmake .. && make          # produces EBOOT.PBP
 
 Code layout:
 - `psp/src/main.c`: the screens and input
-- `psp/src/library.c`: finding games, reading ISO, CSO and EBOOT titles and icons
-- `psp/src/launch.c` and `ark_stubs.S`: starting games through ARK-4 (values match ARK-4's arkMenu)
+- `psp/src/library.c`: finding games and ROMs, sorting by console, RetroArch cores, the title cache, background icon loading
+- `psp/src/launch.c` and `ark_stubs.S`: starting games through ARK-4 (values match ARK-4's arkMenu), and ROMs through RetroArch the same way RetroArch switches cores
 - `psp/src/music.c`: music scanning, tags, cover art and playback
 - `psp/src/gfx.c`: text and drawing
 - `psp/src/net.c`: Wi-Fi, HTTP, the background request worker and the mic
