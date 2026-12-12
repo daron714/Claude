@@ -1,0 +1,8 @@
+# Pocket settings. Edit on your computer, then copy back to the PSP.
+# IP address of the computer or Raspberry Pi running the bridge
+bridge=192.168.1.50
+port=8765
+# Must match "token" in the bridge's config.toml
+token=change-me
+# Which saved Wi-Fi connection to use (1 = first in Settings > Network Settings)
+profile=1

@@ -1,0 +1,25 @@
+# Copy to config.toml and fill in. Keep this file private.
+
+# Shared secret. Must match token= in the PSP's config.txt.
+# Make it long and random, e.g.: python3 -c "import secrets; print(secrets.token_urlsafe(16))"
+token = "change-me"
+
+host = "0.0.0.0"      # listen on your home network
+port = 8765
+timezone = "America/Los_Angeles"
+
+# Weather (Open-Meteo, no key needed)
+units = "fahrenheit"  # or "celsius"
+# Optional: Google Calendar > Settings > your calendar > "Secret address in iCal format"
+# calendar_ics_url = "https://calendar.google.com/calendar/ical/.../basic.ics"
+
+# Optional: voice model for "hold to talk" (needs: pip install faster-whisper)
+# whisper_model = "base.en"
+
+[location]
+lat = 34.05
+lon = -118.24
+
+[tv]
+ip = ""               # your TCL TV's IP, e.g. "192.168.1.60"
+adb_port = 5555

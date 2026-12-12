@@ -1,0 +1,6 @@
+anthropic>=1.0
+icalendar>=5.0
+recurring-ical-events>=2.0
+# Optional, for "hold to talk" on the PSP:
+# faster-whisper>=1.0
+# numpy

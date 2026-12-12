@@ -1,0 +1,6 @@
+psp/build/
+psp/out/
+bridge/config.toml
+bridge/reminders.json
+bridge/.venv/
+__pycache__/
