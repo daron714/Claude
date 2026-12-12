@@ -6,3 +6,4 @@ bridge/reminders.json
 bridge/.venv/
 __pycache__/
 bridge.env
+release/Pocket-source.zip
