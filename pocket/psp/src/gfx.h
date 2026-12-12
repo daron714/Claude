@@ -13,7 +13,7 @@ typedef struct { Uint8 r, g, b, a; } Rgba;
 
 extern SDL_Renderer *g_ren;
 
-int  gfx_init(SDL_Renderer *ren);
+int  gfx_init(SDL_Renderer *ren, const char *dir);
 void gfx_shutdown(void);
 
 /* Text. Textures are cached by (font, color, wrap, string). */
@@ -24,6 +24,7 @@ void text_draw_right(FontId f, const char *s, int rx, int y, Rgba c);
 int  text_draw_wrapped(FontId f, const char *s, int x, int y, int w, Rgba c, int draw);
 int  text_width(FontId f, const char *s);
 int  text_height(FontId f);
+const char *text_fit(FontId f, const char *s, int maxw, char *out, int outlen);
 
 /* Shapes */
 void fill_rrect(int x, int y, int w, int h, int r, Rgba c);

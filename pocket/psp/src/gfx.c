@@ -2,6 +2,7 @@
 #include <SDL2_gfxPrimitives.h>
 #include <string.h>
 #include <stdlib.h>
+#include <stdio.h>
 
 SDL_Renderer *g_ren;
 static TTF_Font *fonts[F_COUNT];
@@ -95,6 +96,23 @@ int text_width(FontId f, const char *s) {
 }
 int text_height(FontId f) { return TTF_FontHeight(fonts[f]); }
 
+/* Copy s into out, shortened with an ellipsis so it fits maxw pixels. */
+const char *text_fit(FontId f, const char *s, int maxw, char *out, int outlen) {
+    snprintf(out, outlen, "%s", s);
+    if (text_width(f, out) <= maxw) return out;
+    int n = (int)strlen(out);
+    while (n > 0) {
+        n--;
+        while (n > 0 && ((unsigned char)out[n] & 0xC0) == 0x80) n--;   /* stay on a UTF-8 boundary */
+        while (n > 0 && out[n - 1] == ' ') n--;
+        if (n + 4 > outlen) continue;
+        memcpy(out + n, "…", 4);
+        if (text_width(f, out) <= maxw) return out;
+        out[n] = 0;
+    }
+    return out;
+}
+
 /* ---------- shapes ---------- */
 void fill_rrect(int x, int y, int w, int h, int r, Rgba c) {
     roundedBoxRGBA(g_ren, x, y, x + w - 1, y + h - 1, r, c.r, c.g, c.b, c.a);
@@ -151,10 +169,12 @@ void draw_wallpaper(void) {
     else { SDL_SetRenderDrawColor(g_ren, 20, 20, 40, 255); SDL_RenderClear(g_ren); }
 }
 
-int gfx_init(SDL_Renderer *ren) {
+int gfx_init(SDL_Renderer *ren, const char *dir) {
     g_ren = ren;
     if (TTF_Init() != 0) return -1;
-    const char *reg = "assets/Inter-Regular.otf", *semi = "assets/Inter-SemiBold.otf";
+    char reg[200], semi[200];
+    snprintf(reg, sizeof reg, "%sassets/Inter-Regular.otf", dir);
+    snprintf(semi, sizeof semi, "%sassets/Inter-SemiBold.otf", dir);
     fonts[F_SMALL]  = TTF_OpenFont(reg, 10);
     fonts[F_BODY]   = TTF_OpenFont(reg, 13);
     fonts[F_BODY_B] = TTF_OpenFont(semi, 13);

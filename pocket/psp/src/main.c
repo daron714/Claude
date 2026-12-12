@@ -12,14 +12,28 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <strings.h>
 #include "gfx.h"
 #include "net.h"
+#include "library.h"
+#include "launch.h"
+#include <SDL_image.h>
 
 /* Module info and main-thread attributes come from SDL2main. */
 PSP_HEAP_SIZE_KB(-1024);
 
 enum { T_TODAY = 1, T_TODO, T_TV, T_ASK, T_VOICE, T_PING, T_RESET };
-enum { S_HOME, S_TODAY, S_REMOTE, S_CLAUDE, S_SETTINGS };
+enum { S_HOME, S_TODAY, S_REMOTE, S_CLAUDE, S_SETTINGS, S_GAMES };
+/* app ids (icon index) and the dock order */
+enum { A_TODAY, A_REMOTE, A_CLAUDE, A_SETTINGS, A_GAMES };
+static const int DOCK[] = { A_GAMES, A_TODAY, A_REMOTE, A_CLAUDE, A_SETTINGS };
+static const int APP_SCREEN[] = { S_TODAY, S_REMOTE, S_CLAUDE, S_SETTINGS, S_GAMES };
+#define NDOCK 5
+
+static char data_dir[160] = "";      /* where assets/, config.txt and recent.txt live */
+static char ark_dir[160] = "ms0:/PSP/SAVEDATA/ARK_01234/";
+static int launcher_mode;            /* 1 when ARK started us in place of the XMB */
+
 
 /* ---------- colors ---------- */
 #define WHITE    rgba(255, 255, 255, 255)
@@ -82,7 +96,7 @@ static char remote_status[160] = "Ready";
 static int remote_flash = -1; static Uint32 remote_flash_until;
 static int remote_ok = 1;
 
-static char bridge_status[160] = "Not checked yet";
+static char bridge_status[200] = "Not checked yet";
 static int bridge_ok = -1;
 
 static enum { IN_NONE, IN_TODO, IN_CLAUDE } input_target = IN_NONE;
@@ -112,6 +126,7 @@ static void fmt_clock(char *out, int n, ScePspDateTime *t) {
 
 /* PSP face-button glyph + label, used in hint bars */
 static int draw_hint(int x, int y, char b, const char *label) {
+    if (b == '-') { text_draw(F_SMALL, label, x, y + 1, DIM); return text_width(F_SMALL, label) + 14; }
     int cx = x + 7, cy = y + 7;
     fill_circle(cx, cy, 7, rgba(255, 255, 255, 40));
     Rgba w = rgba(255, 255, 255, 230);
@@ -199,10 +214,61 @@ static void draw_icon(int idx, int x, int y, int s) {
         fill_circle(cx, cy, s / 4, rgba(58, 58, 60, 255));
         fill_circle(cx, cy, s / 9, rgba(142, 142, 147, 255));
         break;
+    case 4: /* Games */
+        fill_rrect(x, y, s, s, r, rgba(94, 92, 230, 255));
+        fill_rrect(x + s / 8, cy - s / 6, s - s / 4, s / 3 + 2, s / 6, rgba(255, 255, 255, 240));
+        fill_rect(x + s / 4 - 1, cy - 1, s / 5, 3, rgba(94, 92, 230, 255));
+        fill_rect(x + s / 4 + s / 10 - 2, cy - s / 10, 3, s / 5, rgba(94, 92, 230, 255));
+        fill_circle(x + s - s / 3, cy - 2, 2, rgba(255, 69, 58, 255));
+        fill_circle(x + s - s / 4 + 1, cy + 3, 2, rgba(48, 209, 88, 255));
+        break;
     }
 }
 
-static const char *APP_NAMES[] = { "Today", "Remote", "Claude", "Settings" };
+static const char *APP_NAMES[] = { "Today", "Remote", "Claude", "Settings", "Games" };
+
+/* ---------- game library glue ---------- */
+static char recent_path[256];
+static Game *recent_game(void) {
+    if (!recent_path[0] || !library_ready()) return NULL;
+    for (int i = 0; i < library_count(); i++) if (!strcmp(library_get(i)->path, recent_path)) return library_get(i);
+    return NULL;
+}
+static SDL_Texture *game_tex(Game *g) {
+    if (!g->tex && g->icon && g->icon_len > 0) {
+        SDL_RWops *rw = SDL_RWFromConstMem(g->icon, g->icon_len);
+        g->tex = IMG_LoadTexture_RW(g_ren, rw, 1);
+        if (!g->tex) { free(g->icon); g->icon = NULL; g->icon_len = 0; }  /* bad PNG: stop retrying */
+    }
+    return (SDL_Texture *)g->tex;
+}
+static const char *KIND_LABEL[] = { "PSP", "PSP", "PlayStation", "Emulator", "App" };
+/* Icon (or a styled placeholder) in a box, keeping the PSP 144x80 shape. */
+static void draw_game_art(Game *g, int x, int y, int w, int h) {
+    SDL_Texture *t = game_tex(g);
+    if (t) { SDL_Rect d = { x, y, w, h }; SDL_RenderCopy(g_ren, t, NULL, &d); return; }
+    static const Rgba tint[] = { {64,72,160,255}, {64,72,160,255}, {120,120,130,255}, {170,80,60,255}, {50,110,100,255} };
+    fill_rrect(x, y, w, h, 8, tint[g->kind]);
+    char line[64]; text_fit(F_BODY_B, g->title, w - 16, line, sizeof line);
+    text_draw(F_BODY_B, line, x + 8, y + h / 2 - 12, WHITE);
+    text_draw(F_SMALL, KIND_LABEL[g->kind], x + 8, y + h / 2 + 4, DIM);
+}
+static void save_recent(const Game *g) {
+    char p[200]; snprintf(p, sizeof p, "%srecent.txt", data_dir);
+    FILE *f = fopen(p, "w"); if (f) { fprintf(f, "%s\n", g->path); fclose(f); }
+}
+static void load_recent(void) {
+    char p[200]; snprintf(p, sizeof p, "%srecent.txt", data_dir);
+    FILE *f = fopen(p, "r"); if (!f) return;
+    if (fgets(recent_path, sizeof recent_path, f)) { char *nl = strpbrk(recent_path, "\r\n"); if (nl) *nl = 0; }
+    fclose(f);
+}
+static char launch_msg[160]; static Game *launch_pending; static int launch_frames;
+static void start_game(Game *g) {
+    snprintf(launch_msg, sizeof launch_msg, "Starting %s…", g->title);
+    launch_pending = g; launch_frames = 0;
+}
+
 
 /* ---------- HOME ---------- */
 static void draw_home(void) {
@@ -229,28 +295,39 @@ static void draw_home(void) {
         text_draw(F_BODY, today.ev[0].time, 290, 152, BLUE);
     } else text_draw(F_BODY, today.loaded ? "Nothing else today" : "—", 290, 136, DIM);
 
-    int open = 0; for (int i = 0; i < today.ntd; i++) if (!today.td[i].done) open++;
-    char rem[48]; snprintf(rem, sizeof rem, open == 1 ? "1 reminder" : "%d reminders", open);
-    if (today.loaded) text_draw(F_BODY, rem, 25, 120, FAINT);
+    Game *rg = recent_game();
+    if (rg) {
+        fill_rrect(22, 118, 246, 62, 16, GLASS); stroke_rrect(22, 118, 246, 62, 16, EDGE);
+        draw_game_art(rg, 30, 124, 90, 50);
+        text_draw(F_SMALL, "JUMP BACK IN", 130, 126, FAINT);
+        char line[64]; text_fit(F_BODY_B, rg->title, 130, line, sizeof line);
+        text_draw(F_BODY_B, line, 130, 140, WHITE);
+        draw_hint(130, 158, 't', "Play");
+    } else {
+        int open = 0; for (int i = 0; i < today.ntd; i++) if (!today.td[i].done) open++;
+        char rem[48]; snprintf(rem, sizeof rem, open == 1 ? "1 reminder" : "%d reminders", open);
+        if (today.loaded) text_draw(F_BODY, rem, 25, 120, FAINT);
+    }
 
     /* dock */
     fill_rrect(40, 192, 400, 74, 22, GLASS); stroke_rrect(40, 192, 400, 74, 22, EDGE);
-    for (int i = 0; i < 4; i++) {
-        int s = 46, cx = 90 + i * 100, y = 200;
+    for (int i = 0; i < NDOCK; i++) {
+        int s = 44, cx = 80 + i * 80, y = 201;
         if (i == home_focus) {
             y -= 3;
             fill_rrect(cx - s / 2 - 4, y - 4, s + 8, s + 8, 15, rgba(255, 255, 255, 60));
         }
-        draw_icon(i, cx - s / 2, y, s);
-        text_draw_center(F_SMALL, APP_NAMES[i], cx, 249, i == home_focus ? WHITE : DIM);
+        draw_icon(DOCK[i], cx - s / 2, y, s);
+        text_draw_center(F_SMALL, APP_NAMES[DOCK[i]], cx, 249, i == home_focus ? WHITE : DIM);
     }
 }
 
 static void update_home(void) {
-    if (P(LEFT))  home_focus = (home_focus + 3) % 4;
-    if (P(RIGHT)) home_focus = (home_focus + 1) % 4;
+    if (P(LEFT))  home_focus = (home_focus + NDOCK - 1) % NDOCK;
+    if (P(RIGHT)) home_focus = (home_focus + 1) % NDOCK;
+    if (P(TRIANGLE) && recent_game()) { start_game(recent_game()); return; }
     if (P(CROSS)) {
-        screen = S_TODAY + home_focus; anim_t = 0;
+        screen = APP_SCREEN[DOCK[home_focus]]; anim_t = 0;
         if (screen == S_TODAY) fetch_today();
         if (screen == S_SETTINGS) job_submit(T_PING, "GET", "/ping", NULL, 0, NULL);
     }
@@ -521,6 +598,96 @@ static void update_claude(void) {
     }
 }
 
+/* ---------- GAMES ---------- */
+static const char *TAB_NAMES[TAB_COUNT] = { "PSP", "PlayStation", "Emulators", "Apps" };
+static const char *TAB_EMPTY[TAB_COUNT] = {
+    "No PSP games yet. Put .iso or .cso files in the ISO folder.",
+    "No PlayStation games yet. PS1 EBOOTs go in PSP/GAME.",
+    "No emulators found in PSP/GAME.",
+    "No other apps found in PSP/GAME.",
+};
+static int g_tab, g_sel[TAB_COUNT];
+static float g_scroll;           /* smooth scroll, in pixels */
+static int tab_list[MAX_GAMES], tab_n;
+
+static void build_tab(void) {
+    tab_n = 0;
+    for (int i = 0; i < library_count(); i++) if (kind_tab(library_get(i)->kind) == (Tab)g_tab) tab_list[tab_n++] = i;
+    if (g_sel[g_tab] >= tab_n) g_sel[g_tab] = tab_n ? tab_n - 1 : 0;
+}
+
+#define G_COLS 3
+#define G_TW 140
+#define G_TH 78
+#define G_ROWH 100
+#define G_TOP 58
+
+static void draw_games(void) {
+    header("Games", NULL);
+    /* category pills */
+    int x = 118;
+    for (int t = 0; t < TAB_COUNT; t++) {
+        int w = text_width(F_SMALL, TAB_NAMES[t]) + 20;
+        if (t == g_tab) fill_rrect(x, 24, w, 20, 10, WHITE);
+        else fill_rrect(x, 24, w, 20, 10, GLASS);
+        text_draw_center(F_SMALL, TAB_NAMES[t], x + w / 2, 28, t == g_tab ? INK : DIM);
+        x += w + 6;
+    }
+
+    if (!library_ready()) {
+        text_draw_center(F_TITLE, "Finding your games…", 240, 120, WHITE);
+        text_draw_center(F_BODY, "This takes a few seconds with a big collection.", 240, 146, DIM);
+        return;
+    }
+    build_tab();
+    if (!tab_n) {
+        text_draw_center(F_BODY, TAB_EMPTY[g_tab], 240, 130, DIM);
+    } else {
+        int sel = g_sel[g_tab], row = sel / G_COLS;
+        float target = row > 0 ? (row - 0.5f) * G_ROWH : 0;
+        float maxs = ((tab_n - 1) / G_COLS - 1) * (float)G_ROWH; if (maxs < 0) maxs = 0;
+        if (target > maxs) target = maxs;
+        g_scroll += (target - g_scroll) * 0.25f;
+
+        SDL_Rect clip = { 0, G_TOP - 6, SCREEN_W, SCREEN_H - 24 - (G_TOP - 6) };
+        SDL_RenderSetClipRect(g_ren, &clip);
+        for (int k = 0; k < tab_n; k++) {
+            Game *g = library_get(tab_list[k]);
+            int r = k / G_COLS, c = k % G_COLS;
+            int gx = 18 + c * (G_TW + 12), gy = G_TOP + r * G_ROWH - (int)g_scroll;
+            if (gy + G_ROWH < G_TOP - 10 || gy > SCREEN_H) {
+                /* off screen: free the texture to save memory */
+                if (g->tex) { SDL_DestroyTexture((SDL_Texture *)g->tex); g->tex = NULL; }
+                continue;
+            }
+            if (k == sel) {
+                fill_rrect(gx - 5, gy - 5, G_TW + 10, G_TH + 10, 12, rgba(255, 255, 255, 230));
+            }
+            draw_game_art(g, gx, gy, G_TW, G_TH);
+            char line[64]; text_fit(F_SMALL, g->title, G_TW, line, sizeof line);
+            text_draw_center(F_SMALL, line, gx + G_TW / 2, gy + G_TH + 6, k == sel ? WHITE : DIM);
+        }
+        SDL_RenderSetClipRect(g_ren, NULL);
+    }
+    const char *h[][2] = { { "x", "Play" }, { "-", "L / R  Category" }, { "o", "Home" } };
+    hint_bar(h, 3);
+}
+
+static void update_games(void) {
+    if (P(CIRCLE)) { screen = S_HOME; return; }
+    if (P(LTRIGGER)) { g_tab = (g_tab + TAB_COUNT - 1) % TAB_COUNT; g_scroll = 0; }
+    if (P(RTRIGGER)) { g_tab = (g_tab + 1) % TAB_COUNT; g_scroll = 0; }
+    if (!library_ready()) return;
+    build_tab();
+    int *sel = &g_sel[g_tab];
+    if (P(LEFT) && *sel > 0) (*sel)--;
+    if (P(RIGHT) && *sel < tab_n - 1) (*sel)++;
+    if (P(UP) && *sel >= G_COLS) *sel -= G_COLS;
+    if (P(DOWN) && *sel + G_COLS < tab_n) *sel += G_COLS;
+    else if (P(DOWN) && *sel / G_COLS < (tab_n - 1) / G_COLS) *sel = tab_n - 1;
+    if (P(CROSS) && tab_n) start_game(library_get(tab_list[*sel]));
+}
+
 /* ---------- SETTINGS ---------- */
 static void setting_row(int y, const char *k, const char *v, Rgba vc) {
     text_draw(F_BODY, k, 32, y, WHITE);
@@ -542,15 +709,18 @@ static void draw_settings(void) {
     setting_row(152, "Battery", v, DIM);
     snprintf(v, sizeof v, "Network profile %d", g_cfg.profile);
     setting_row(180, "Connection", v, DIM);
-    setting_row(208, "Pocket", "Version 1.0", DIM);
+    setting_row(208, "Home screen", launcher_mode ? "Pocket replaces the XMB" : "Opened from the XMB", launcher_mode ? GREEN : DIM);
     for (int i = 0; i < 5; i++) fill_rect(32, 89 + i * 28, 416, 1, rgba(255, 255, 255, 24));
 
-    const char *h[][2] = { { "x", "Reconnect & test" }, { "o", "Home" } };
-    hint_bar(h, 2);
+    const char *h[][2] = { { "x", "Reconnect & test" }, { "s", "ARK Recovery" }, { "o", "Home" } };
+    hint_bar(h, 3);
 }
 
 static void update_settings(void) {
     if (P(CIRCLE)) { screen = S_HOME; return; }
+    if (P(SQUARE)) {
+        if (launch_recovery(ark_dir) < 0) snprintf(bridge_status, sizeof bridge_status, "Recovery not found in %s", ark_dir);
+    }
     if (P(CROSS)) {
         if (net_state() != 2) net_connect_async();
         snprintf(bridge_status, sizeof bridge_status, "Checking…"); bridge_ok = -1;
@@ -611,18 +781,40 @@ static void commit_input(void) {
 }
 
 int main(int argc, char *argv[]) {
-    (void)argc; (void)argv;
+    /* Where were we started from? As ARK's launcher we run as .../ARK_01234/VBOOT.PBP,
+       otherwise from PSP/GAME/Pocket/EBOOT.PBP. Our files always live in PSP/GAME/Pocket. */
+    if (argc > 0 && argv[0]) {
+        const char *slash = strrchr(argv[0], '/');
+        if (slash && strcasecmp(slash + 1, "VBOOT.PBP") == 0) {
+            launcher_mode = 1;
+            snprintf(ark_dir, sizeof ark_dir, "%.*s/", (int)(slash - argv[0]), argv[0]);
+#ifdef __PSP__
+            snprintf(data_dir, sizeof data_dir, "ms0:/PSP/GAME/Pocket/");
+#endif
+        } else if (slash && strchr(argv[0], ':')) {
+            snprintf(data_dir, sizeof data_dir, "%.*s/", (int)(slash - argv[0]), argv[0]);
+        }
+    }
     scePowerSetClockFrequency(333, 333, 166);
     sceCtrlSetSamplingCycle(0);
     sceCtrlSetSamplingMode(PSP_CTRL_MODE_ANALOG);
 
-    config_load("config.txt");
+    char cfgpath[200]; snprintf(cfgpath, sizeof cfgpath, "%sconfig.txt", data_dir);
+    config_load(cfgpath);
 
     if (SDL_Init(SDL_INIT_VIDEO) != 0) return 1;
     SDL_Window *win = SDL_CreateWindow("Pocket", 0, 0, SCREEN_W, SCREEN_H, 0);
     SDL_Renderer *ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
-    if (gfx_init(ren) != 0) { SDL_Quit(); return 1; }
+    if (gfx_init(ren, data_dir) != 0) { SDL_Quit(); return 1; }
+    IMG_Init(IMG_INIT_PNG);
+
+    load_recent();
+#ifdef __PSP__
+    library_scan_async("ms0:/", "Pocket");
+#else
+    library_scan_async("ms0/", "Pocket");
+#endif
 
     jobs_start();
     if (net_modules_load() == 0) net_connect_async();
@@ -656,6 +848,7 @@ int main(int argc, char *argv[]) {
             case S_REMOTE: update_remote(); break;
             case S_CLAUDE: update_claude(); break;
             case S_SETTINGS: update_settings(); break;
+            case S_GAMES: update_games(); break;
             }
         }
 
@@ -667,6 +860,17 @@ int main(int argc, char *argv[]) {
         case S_REMOTE: draw_remote(); break;
         case S_CLAUDE: draw_claude(); break;
         case S_SETTINGS: draw_settings(); break;
+        case S_GAMES: draw_games(); break;
+        }
+        if (launch_pending) {
+            fill_rect(0, 0, SCREEN_W, SCREEN_H, rgba(0, 0, 0, 200));
+            text_draw_center(F_TITLE, launch_msg, 240, 124, WHITE);
+            /* draw the message for a couple of frames, then hand over to ARK */
+            if (++launch_frames == 3) {
+                save_recent(launch_pending);
+                if (launch_game(launch_pending) < 0) snprintf(launch_msg, sizeof launch_msg, "Couldn't start that game. Press ○.");
+            }
+            if (launch_frames > 3 && P(CIRCLE)) launch_pending = NULL;
         }
         /* simple open animation: fade in from black */
         if (anim_t < 1.f) { fill_rect(0, 0, SCREEN_W, SCREEN_H, rgba(0, 0, 0, (Uint8)(160 * (1.f - anim_t)))); anim_t += 0.12f; }

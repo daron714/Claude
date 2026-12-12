@@ -1,20 +1,22 @@
 cmake_minimum_required(VERSION 3.11)
-project(pocket C)
+project(pocket C ASM)
 
-add_executable(pocket src/main.c src/gfx.c src/net.c)
+add_executable(pocket src/main.c src/gfx.c src/net.c src/library.c src/launch.c src/ark_stubs.S)
 
 include(FindPkgConfig)
 pkg_search_module(SDL2 REQUIRED sdl2)
 pkg_search_module(SDL2_TTF REQUIRED SDL2_ttf)
 pkg_search_module(SDL2_GFX REQUIRED SDL2_gfx)
+pkg_search_module(SDL2_IMAGE REQUIRED SDL2_image)
 
-target_compile_options(pocket PRIVATE -O2 -Wall)
-target_include_directories(pocket PRIVATE ${SDL2_INCLUDE_DIRS} ${SDL2_TTF_STATIC_INCLUDE_DIRS} ${SDL2_GFX_INCLUDE_DIRS})
+target_compile_options(pocket PRIVATE -O2 -Wall -Wno-format-truncation)
+target_include_directories(pocket PRIVATE ${SDL2_INCLUDE_DIRS} ${SDL2_TTF_STATIC_INCLUDE_DIRS} ${SDL2_GFX_INCLUDE_DIRS} ${SDL2_IMAGE_STATIC_INCLUDE_DIRS})
 target_link_libraries(pocket PRIVATE
+    ${SDL2_IMAGE_STATIC_LIBRARIES}
     ${SDL2_TTF_STATIC_LIBRARIES}
     ${SDL2_GFX_LIBRARIES}
     ${SDL2_LIBRARIES}
-    pspnet pspnet_inet pspnet_apctl pspnet_resolver psputility pspaudio psprtc psppower
+    z pspnet pspnet_inet pspnet_apctl pspnet_resolver psputility pspaudio psprtc psppower
 )
 
 if(PSP)
