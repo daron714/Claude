@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.11)
 project(pocket C ASM)
 
-add_executable(pocket src/main.c src/gfx.c src/net.c src/library.c src/launch.c src/music.c src/retrotune.c src/ark_stubs.S)
+add_executable(pocket src/main.c src/gfx.c src/net.c src/library.c src/launch.c src/music.c src/retrotune.c src/console_art.c src/ark_stubs.S)
 
 include(FindPkgConfig)
 pkg_search_module(SDL2 REQUIRED sdl2)

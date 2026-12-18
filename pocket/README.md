@@ -118,7 +118,7 @@ Keep images around 300 px or smaller. Big images load slowly.
 | Console | Core used (first one installed) |
 |---|---|
 | NES | fceumm, nestopia, quicknes |
-| SNES | snes9x2005, snes9x2002, snes9x2010, snes9x |
+| SNES | snes9x2002, snes9x2005, snes9x2010, snes9x |
 | Game Boy / Color | gambatte, gearboy, tgbdual |
 | GBA | gpsp, mgba |
 | Genesis / Master System / Game Gear | picodrive, genesis_plus_gx |
@@ -129,9 +129,16 @@ Keep images around 300 px or smaller. Big images load slowly.
 
 When you quit RetroArch, ARK brings you back to Pocket.
 
+**Pocket keeps a few RetroArch settings right for the PSP.** Before it starts a core it sets:
+- **SNES** (snes9x2002 / snes9x2005): frameskip **Auto**. If the PSP falls behind it skips a frame, so the game and its sound stay at full speed instead of the whole game slowing down. snes9x2002 is first because it's the only SNES core that holds full speed in most games on a PSP. Games with extra chips (Star Fox, Super Mario RPG) are still too heavy for any PSP core.
+- **GBA** (gpSP): colour correction and interframe blending **off**, dynarec **on**.
+- **Everywhere:** rewind and run-ahead **off** if they were on. They roughly double the work per frame.
+
+Only those settings change. To stop it, put `tune_retroarch=off` in `config.txt`.
+
 - **No core for a console, but an emulator for it is installed** (say DaedalusX64 for N64): Pocket opens that emulator and tells you which game to pick from its menu.
 - **No emulator at all:** Pocket tells you what to install.
-- **Choosing your own emulator for a console:** add a line like `emu.gba=ms0:/PSP/GAME/MyGBA/EBOOT.PBP` to `config.txt`. Pocket passes the ROM path to that EBOOT. Only some standalone emulators read it; the rest just open their menu.
+- **Choosing your own emulator for a console:** in a console's list, press **□ (Play with)** and pick a core or emulator. Pocket remembers it for that console (in `emulators.txt`); pick **Automatic** to go back. You can also add a line like `emu.gba=ms0:/PSP/GAME/MyGBA/EBOOT.PBP` to `config.txt`. Pocket passes the ROM path to that EBOOT. Only some standalone emulators read it; the rest just open their menu.
 
 **PS1 games** must be EBOOTs (PSP/GAME); `.bin/.cue` PS1 discs aren't playable on a PSP without converting them first.
 
@@ -188,7 +195,7 @@ Pick one fix:
 |---|---|
 | Home | ←/→ pick an app, × open, △ resume last game |
 | Games | ↑/↓/←/→ between Recently Played and consoles, × play / open, ○ home |
-| A console | ↑/↓ move, ←/→ jump a letter (lists), × play, L/R previous/next console, ○ back |
+| A console | ↑/↓ move, ←/→ jump a letter (lists), × play, □ Play with (choose the emulator), L/R previous/next console, ○ back |
 | Today | ↑/↓ move, × mark done, △ new reminder (keyboard), □ refresh, ○ home |
 | Remote | D-pad = TV D-pad, × OK, ○ Back, △ Home, □ Play/Pause, R/L volume, L+R mute, SELECT power, **START** returns home |
 | Music | D-pad move, × play/open, △ shuffle all, SELECT Now Playing, L/R switch to Spotify, ○ back |

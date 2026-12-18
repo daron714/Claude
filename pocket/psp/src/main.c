@@ -20,6 +20,7 @@
 #include "launch.h"
 #include "music.h"
 #include "retrotune.h"
+#include "console_art.h"
 #include <SDL_image.h>
 
 /* Module info and main-thread attributes come from SDL2main. */
@@ -29,7 +30,9 @@ enum { T_TODAY = 1, T_TODO, T_TV, T_ASK, T_VOICE, T_PING, T_RESET, T_SP_NOW, T_S
 enum { S_HOME, S_TODAY, S_REMOTE, S_CLAUDE, S_SETTINGS, S_GAMES, S_MUSIC, S_WALL };
 /* app ids (icon index) and the dock order */
 enum { A_TODAY, A_REMOTE, A_CLAUDE, A_SETTINGS, A_GAMES, A_MUSIC };
+static const int DOCK[] = { A_GAMES, A_MUSIC, A_TODAY, A_REMOTE, A_CLAUDE, A_SETTINGS };
 static const int APP_SCREEN[] = { S_TODAY, S_REMOTE, S_CLAUDE, S_SETTINGS, S_GAMES, S_MUSIC };
+#define NDOCK 6
 
 static char data_dir[160] = "";      /* where assets/, config.txt and recent.txt live */
 static char ark_dir[160] = "ms0:/PSP/SAVEDATA/ARK_01234/";
@@ -75,7 +78,7 @@ static void input_update(void) {
 #define P(b) (pressed & PSP_CTRL_##b)
 
 /* ---------- app state ---------- */
-static int screen = S_HOME;
+static int screen = S_HOME, home_focus = 0;
 static float anim_t;                 /* screen transition 0..1 */
 
 typedef struct { char time[16]; char title[96]; } Event;
@@ -117,6 +120,8 @@ static void fetch_today(void) { job_submit(T_TODAY, "GET", "/today", NULL, 0, NU
 
 static void now_time(ScePspDateTime *t) { sceRtcGetCurrentClockLocalTime(t); }
 
+static const char *MONTH[] = { "January", "February", "March", "April", "May", "June", "July",
+                               "August", "September", "October", "November", "December" };
 static const char *WEEKDAY[] = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
 
 static void fmt_clock(char *out, int n, ScePspDateTime *t) {
@@ -307,6 +312,8 @@ static void resolve_recents(void) {
     if (!library_ready()) return;
     for (int i = 0; i < nrecent; i++) { Game *g = library_find_src(recents[i]); if (g) recent_g[nrecent_g++] = g; }
 }
+
+static Game *recent_game(void) { return nrecent_g ? recent_g[0] : NULL; }
 
 static void save_recent(const Game *g) {
     int j = 0;
@@ -544,231 +551,65 @@ static int update_picker(void) {
 }
 
 /* ---------- HOME ---------- */
-/* A console-style home: a row of tiles along the top (your recent games, or
-   your apps), the focused one's artwork filling the screen behind, and its
-   title with a big Play button. L / R switch between Games and Apps. */
-static const int HOME_APPS[] = { A_MUSIC, A_TODAY, A_REMOTE, A_CLAUDE, A_SETTINGS };
-#define NHOME_APPS 5
-#define HT_S 50          /* tile */
-#define HT_B 70          /* focused tile */
-#define HT_GAP 8
-#define HT_Y 30
-#define HOME_MAX_GAMES 12
-static int home_tab, home_sel[2];
-static float home_scroll[2];
-static Game *hero_g, *hero_prev;
-static float hero_t = 1.f;
-
-static int home_count(void) {
-    if (home_tab == 1) return NHOME_APPS;
-    return (nrecent_g < HOME_MAX_GAMES ? nrecent_g : HOME_MAX_GAMES) + 1;   /* + Game Library */
-}
-/* Focused recent game, or NULL on the Game Library tile / Apps tab. */
-static Game *home_game(void) {
-    if (home_tab != 0) return NULL;
-    int n = home_count() - 1;
-    return home_sel[0] < n ? recent_g[home_sel[0]] : NULL;
-}
-
-/* Artwork covering the screen, softened by drawing it a few times slightly
-   offset, then darkened so white text on top always reads. */
-static void hero_art(Game *g, Uint8 alpha) {
-    SDL_Texture *t = g ? (SDL_Texture *)g->tex : NULL;
-    if (!t || !alpha) return;
-    int tw, th; SDL_QueryTexture(t, NULL, NULL, &tw, &th);
-    if (tw < 2 || th < 2) return;
-    float sc = fmaxf(480.f / tw, 272.f / th);
-    SDL_Rect src = { 0, 0, (int)(480 / sc), (int)(272 / sc) };
-    src.x = (tw - src.w) / 2; src.y = (th - src.h) / 3;
-    SDL_SetTextureScaleMode(t, SDL_ScaleModeLinear);
-    static const int off[5][2] = { { 0, 0 }, { -9, -4 }, { 9, 4 }, { -6, 7 }, { 6, -7 } };
-    for (int i = 0; i < 5; i++) {
-        SDL_SetTextureAlphaMod(t, (Uint8)(alpha * (i ? 0.30f : 0.55f)));
-        SDL_Rect d = { off[i][0] - 12, off[i][1] - 8, 504, 288 };
-        SDL_RenderCopy(g_ren, t, &src, &d);
-    }
-    SDL_SetTextureAlphaMod(t, 255);
-}
-
-static void hero_shade(Rgba tint) {
-    fill_rect(0, 0, SCREEN_W, SCREEN_H, rgba(tint.r / 4, tint.g / 4, tint.b / 4 + 8, 110));
-    for (int i = 0; i < 14; i++) {                 /* darker towards the bottom, where the text is */
-        int y = 96 + i * 13;
-        fill_rect(0, y, SCREEN_W, SCREEN_H - y, rgba(4, 8, 22, 15));
-    }
-    for (int i = 0; i < 8; i++) fill_rect(0, 110, 300 - i * 34, SCREEN_H - 110, rgba(4, 8, 22, 12));
-    fill_rect(0, 0, SCREEN_W, 24, rgba(0, 0, 0, 60));
-}
-
-static void draw_tile_art(Game *g, int x, int y, int s) {
-    SDL_Texture *t = game_tex(g);
-    if (!t) { console_tile(g->console, x, y, s, s, 8); char l[8]; snprintf(l, sizeof l, "%s", CONSOLES[g->console].shortname);
-              text_draw_center(F_SMALL, l, x + s / 2, y + s / 2 - 7, rgba(255, 255, 255, 200)); return; }
-    int tw, th; SDL_QueryTexture(t, NULL, NULL, &tw, &th);
-    SDL_SetTextureScaleMode(t, SDL_ScaleModeLinear);
-    /* fill the square with the art (cropped, faint), then the whole art on top */
-    SDL_Rect src = { 0, 0, tw, th };
-    if (tw > th) { src.w = th; src.x = (tw - th) / 2; } else { src.h = tw; src.y = (th - tw) / 2; }
-    SDL_Rect d = { x, y, s, s };
-    fill_rect(x, y, s, s, rgba(10, 12, 20, 255));
-    SDL_SetTextureAlphaMod(t, 90); SDL_RenderCopy(g_ren, t, &src, &d); SDL_SetTextureAlphaMod(t, 255);
-    int dw = s, dh = th * s / tw;
-    if (dh > s) { dh = s; dw = tw * s / th; }
-    SDL_Rect f = { x + (s - dw) / 2, y + (s - dh) / 2, dw, dh };
-    SDL_RenderCopy(g_ren, t, NULL, &f);
-}
-
-static void draw_library_tile(int x, int y, int s) {
-    fill_rrect(x, y, s, s, 9, rgba(255, 255, 255, 34)); stroke_rrect(x, y, s, s, 9, EDGE);
-    int c = s / 5, g = s / 12, ox = x + (s - 3 * c - 2 * g) / 2, oy = y + (s - 3 * c - 2 * g) / 2;
-    for (int i = 0; i < 9; i++) fill_rrect(ox + (i % 3) * (c + g), oy + (i / 3) * (c + g), c, c, 2, rgba(255, 255, 255, 220));
-}
-
-static void play_button(int x, int y, const char *label) {
-    int w = text_width(F_BODY_B, label) + 56;
-    fill_rrect(x, y, w, 30, 15, WHITE);
-    text_draw(F_BODY_B, label, x + 30, y + 6, INK);
-    /* the × glyph, in ink */
-    int cx = x + 17, cy = y + 15;
-    thick_line(cx - 4, cy - 4, cx + 4, cy + 4, 2, INK); thick_line(cx - 4, cy + 4, cx + 4, cy - 4, 2, INK);
-}
-static void more_button(int x, int y) {
-    fill_circle(x + 15, y + 15, 15, rgba(255, 255, 255, 46));
-    for (int i = -1; i <= 1; i++) fill_circle(x + 15 + i * 6, y + 15, 2, WHITE);
-}
-
-static void life_cards(void) {
-    int x = 314, w = 150;
-    fill_rrect(x, 132, w, 48, 12, rgba(10, 14, 30, 150)); stroke_rrect(x, 132, w, 48, 12, EDGE);
-    if (today.loaded && today.temp[0]) {
-        text_draw(F_TITLE, today.temp, x + 12, 138, WHITE);
-        char c[48]; text_fit(F_SMALL, today.cond, w - 70, c, sizeof c);
-        text_draw_right(F_SMALL, c, x + w - 12, 141, DIM);
-        text_draw_right(F_SMALL, today.hilo, x + w - 12, 157, FAINT);
-    } else text_draw(F_SMALL, !bridge_setup ? "Bridge not set up" : today.err[0] ? "Bridge offline" : "Loading weather…", x + 12, 148, DIM);
-    fill_rrect(x, 186, w, 48, 12, rgba(10, 14, 30, 150)); stroke_rrect(x, 186, w, 48, 12, EDGE);
-    text_draw(F_SMALL, "UP NEXT", x + 12, 191, FAINT);
-    char line[96];
-    if (today.nev > 0) {
-        text_fit(F_BODY_B, today.ev[0].title, w - 24, line, sizeof line);
-        text_draw(F_BODY_B, line, x + 12, 205, WHITE);
-        text_draw_right(F_SMALL, today.ev[0].time, x + w - 12, 191, BLUE);
-    } else text_draw(F_SMALL, today.loaded ? "Nothing else today" : "—", x + 12, 208, DIM);
-}
-
 static void draw_home(void) {
-    art_budget = 1;
-    int n = home_count();
-    if (home_sel[home_tab] >= n) home_sel[home_tab] = n - 1;
-    int sel = home_sel[home_tab];
-
-    /* backdrop: the focused game's art, cross-faded */
-    Game *g = home_game();
-    if (g != hero_g) { hero_prev = hero_g; hero_g = g; hero_t = 0; }
-    if (hero_t < 1.f) hero_t = fminf(1.f, hero_t + 0.08f);
-    if (g) game_tex(g);
-    Rgba tint = g ? console_rgba(g->console, 255) : home_tab ? rgba(40, 60, 140, 255) : rgba(30, 50, 120, 255);
-    if (home_tab == 1) {
-        static const Rgba APPC[] = { { 255, 55, 95, 255 }, { 255, 69, 58, 255 }, { 90, 90, 110, 255 }, { 217, 119, 87, 255 }, { 142, 142, 147, 255 } };
-        tint = APPC[sel];
-        for (int i = 0; i < 10; i++) fill_rect(0, 0, SCREEN_W, 150 - i * 12, rgba(tint.r, tint.g, tint.b, 10));
-    }
-    if (hero_prev && hero_t < 1.f) hero_art(hero_prev, (Uint8)(255 * (1.f - hero_t)));
-    hero_art(g, (Uint8)(255 * hero_t));
-    hero_shade(tint);
-
-    /* top bar: tabs, clock, Wi-Fi, battery */
     draw_status_bar(0);
-    text_draw(F_BODY_B, "Games", 16, 4, home_tab == 0 ? WHITE : FAINT);
-    text_draw(F_BODY_B, "Apps", 16 + text_width(F_BODY_B, "Games") + 16, 4, home_tab == 1 ? WHITE : FAINT);
     ScePspDateTime t; now_time(&t);
     char clk[16]; fmt_clock(clk, sizeof clk, &t);
-    text_draw_right(F_BODY_B, clk, SCREEN_W - 104, 4, WHITE);
+    text_draw(F_CLOCK, clk, 22, 22, WHITE);
+    char date[64];
+    snprintf(date, sizeof date, "%s, %s %d", WEEKDAY[sceRtcGetDayOfWeek(t.year, t.month, t.day)], MONTH[t.month - 1], t.day);
+    text_draw(F_TITLE, date, 25, 92, DIM);
 
-    /* tile row */
-    float target = sel > 3 ? (sel - 3) * (float)(HT_S + HT_GAP) : 0;
-    home_scroll[home_tab] += (target - home_scroll[home_tab]) * 0.3f;
-    int x = 16 - (int)home_scroll[home_tab];
-    for (int i = 0; i < n; i++) {
-        int on = i == sel, s = on ? HT_B : HT_S, y = on ? HT_Y : HT_Y + (HT_B - HT_S) / 2;
-        const char *name; char buf[96];
-        if (home_tab == 1) name = APP_NAMES[HOME_APPS[i]];
-        else if (i < n - 1) name = recent_g[i]->title;
-        else name = "Game Library";
-        if (x + s > -10 && x < SCREEN_W + 10) {
-            if (home_tab == 1) draw_icon(HOME_APPS[i], x, y, s);
-            else if (i < n - 1) draw_tile_art(recent_g[i], x, y, s);
-            else draw_library_tile(x, y, s);
-            if (on) focus_ring(x, y, s, s, home_tab == 1 ? s / 4 : 8);
-        } else if (home_tab == 0 && i < n - 1) game_tex_drop(recent_g[i]);
-        x += s + HT_GAP;
-        if (on) {                                  /* its name sits beside it */
-            text_fit(F_BODY_B, name, 150, buf, sizeof buf);
-            text_draw(F_BODY_B, buf, x + 4, HT_Y + HT_B / 2 - 9, WHITE);
-            x += text_width(F_BODY_B, buf) + 22;
+    /* widgets */
+    fill_rrect(276, 26, 188, 72, 16, GLASS); stroke_rrect(276, 26, 188, 72, 16, EDGE);
+    if (today.loaded && today.temp[0]) {
+        text_draw(F_HEAD, today.temp, 290, 36, WHITE);
+        text_draw(F_BODY, today.cond, 290, 66, DIM);
+        text_draw_right(F_SMALL, today.hilo, 452, 42, FAINT);
+    } else text_draw(F_BODY, !bridge_setup ? "Bridge not set up" : today.err[0] ? "Bridge offline" : "Loading weather…", 290, 52, DIM);
+
+    fill_rrect(276, 106, 188, 72, 16, GLASS); stroke_rrect(276, 106, 188, 72, 16, EDGE);
+    text_draw(F_SMALL, "UP NEXT", 290, 115, FAINT);
+    if (today.nev > 0) {
+        text_draw(F_BODY_B, today.ev[0].title, 290, 132, WHITE);
+        text_draw(F_BODY, today.ev[0].time, 290, 152, BLUE);
+    } else text_draw(F_BODY, today.loaded ? "Nothing else today" : "—", 290, 136, DIM);
+
+    Game *rg = recent_game();
+    if (rg) {
+        fill_rrect(22, 118, 246, 62, 16, GLASS); stroke_rrect(22, 118, 246, 62, 16, EDGE);
+        draw_game_art(rg, 30, 124, 90, 50);
+        text_draw(F_SMALL, "JUMP BACK IN", 130, 126, FAINT);
+        char line[64]; text_fit(F_BODY_B, rg->title, 130, line, sizeof line);
+        text_draw(F_BODY_B, line, 130, 140, WHITE);
+        draw_hint(130, 158, 't', "Play");
+    } else {
+        int open = 0; for (int i = 0; i < today.ntd; i++) if (!today.td[i].done) open++;
+        char rem[48]; snprintf(rem, sizeof rem, open == 1 ? "1 reminder" : "%d reminders", open);
+        if (today.loaded) text_draw(F_BODY, rem, 25, 120, FAINT);
+    }
+
+    /* dock */
+    fill_rrect(40, 192, 400, 74, 22, GLASS); stroke_rrect(40, 192, 400, 74, 22, EDGE);
+    for (int i = 0; i < NDOCK; i++) {
+        int s = 42, cx = 74 + i * 66, y = 202;
+        if (i == home_focus) {
+            y -= 3;
+            fill_rrect(cx - s / 2 - 4, y - 4, s + 8, s + 8, 15, rgba(255, 255, 255, 60));
         }
+        draw_icon(DOCK[i], cx - s / 2, y, s);
+        text_draw_center(F_SMALL, APP_NAMES[DOCK[i]], cx, 249, i == home_focus ? WHITE : DIM);
     }
-
-    /* the focused item */
-    char line[120];
-    if (home_tab == 0 && g) {
-        text_draw(F_SMALL, CONSOLES[g->console].name, 18, 122, FAINT);
-        text_fit(F_HEAD, g->title, 290, line, sizeof line);
-        text_draw(F_HEAD, line, 16, 136, WHITE);
-        text_fit(F_SMALL, how_text(g), 290, line, sizeof line);
-        text_draw(F_SMALL, line, 18, 170, DIM);
-        play_button(16, 196, "Play");
-        if (g->kind == K_ROM) more_button(16 + text_width(F_BODY_B, "Play") + 66, 196);
-    } else if (home_tab == 0) {
-        text_draw(F_SMALL, "ALL YOUR GAMES", 18, 122, FAINT);
-        text_draw(F_HEAD, "Game Library", 16, 136, WHITE);
-        if (library_ready()) {
-            build_shelves();
-            char cnt[40]; fmt_count(cnt, sizeof cnt, game_total());
-            snprintf(line, sizeof line, "%s · %d %s", cnt, nshelves, nshelves == 1 ? "shelf" : "shelves");
-        } else snprintf(line, sizeof line, "Finding your games… %d so far", library_progress());
-        text_draw(F_SMALL, nrecent_g || !library_ready() ? line : "Play something and it shows up here.", 18, 170, DIM);
-        play_button(16, 196, "Open");
-    } else {
-        static const char *SUB[] = { "Your music, and Spotify", "Calendar, reminders, weather", "Your TCL TV", "Ask anything", "Wi-Fi, bridge, wallpaper" };
-        text_draw(F_SMALL, "APP", 18, 122, FAINT);
-        text_draw(F_HEAD, APP_NAMES[HOME_APPS[sel]], 16, 136, WHITE);
-        const char *sub = SUB[sel];
-        int ti = music_current();
-        if (HOME_APPS[sel] == A_MUSIC && ti >= 0) { Track *tr = music_track(ti); snprintf(line, sizeof line, "%s %s · %s", music_playing() ? "Playing" : "Paused", tr->title, tr->artist); sub = line; }
-        char fit[120]; text_fit(F_SMALL, sub, 290, fit, sizeof fit);
-        text_draw(F_SMALL, fit, 18, 170, DIM);
-        play_button(16, 196, "Open");
-    }
-    life_cards();
-
-    if (home_tab == 0 && g && g->kind == K_ROM) {
-        const char *h[][2] = { { "x", "Play" }, { "s", "Play with" }, { "-", "L / R  Games · Apps" } };
-        hint_bar(h, 3);
-    } else {
-        const char *h[][2] = { { "x", home_tab == 0 && g ? "Play" : "Open" }, { "-", "L / R  Games · Apps" } };
-        hint_bar(h, 2);
-    }
-}
-
-static void open_app(int app) {
-    screen = APP_SCREEN[app]; anim_t = 0;
-    if (screen == S_TODAY) fetch_today();
-    if (screen == S_SETTINGS) job_submit(T_PING, "GET", "/ping", NULL, 0, NULL);
 }
 
 static void update_home(void) {
-    if (P(LTRIGGER) && home_tab != 0) { home_tab = 0; return; }
-    if (P(RTRIGGER) && home_tab != 1) { home_tab = 1; return; }
-    int n = home_count(), *sel = &home_sel[home_tab];
-    if (P(LEFT) && *sel > 0) (*sel)--;
-    if (P(RIGHT) && *sel < n - 1) (*sel)++;
-    Game *g = home_game();
-    if (P(SQUARE) && g && g->kind == K_ROM) open_picker(g->console);
+    if (P(LEFT))  home_focus = (home_focus + NDOCK - 1) % NDOCK;
+    if (P(RIGHT)) home_focus = (home_focus + 1) % NDOCK;
+    if (P(TRIANGLE) && recent_game()) { start_game(recent_game()); return; }
     if (P(CROSS)) {
-        if (g) start_game(g);
-        else if (home_tab == 0) { screen = S_GAMES; anim_t = 0; }
-        else open_app(HOME_APPS[*sel]);
+        screen = APP_SCREEN[DOCK[home_focus]]; anim_t = 0;
+        if (screen == S_TODAY) fetch_today();
+        if (screen == S_SETTINGS) job_submit(T_PING, "GET", "/ping", NULL, 0, NULL);
     }
 }
 
@@ -1083,10 +924,45 @@ static int game_total(void) {
 /* -- home -- */
 #define GH_TW 92
 #define GH_TH 51
-#define GH_CW 104
-#define GH_CH 40
+#define GH_COLS 3
+#define GH_CW 142
+#define GH_CH 80
 #define GH_CARDS_Y 158
-#define GH_CROWH 48
+#define GH_CROWH 88
+
+/* The console pictures, decoded on first use. */
+static SDL_Texture *con_art[C_COUNT];
+static int con_art_tried[C_COUNT];
+static SDL_Texture *console_art(int c) {
+    if (c < 0 || c >= C_COUNT || c >= CONSOLE_ART_COUNT) return NULL;
+    if (!con_art_tried[c]) {
+        con_art_tried[c] = 1;
+        SDL_RWops *rw = SDL_RWFromConstMem(CONSOLE_ART[c].png, CONSOLE_ART[c].len);
+        con_art[c] = rw ? IMG_LoadTexture_RW(g_ren, rw, 1) : NULL;
+        if (con_art[c]) SDL_SetTextureScaleMode(con_art[c], SDL_ScaleModeLinear);
+    }
+    return con_art[c];
+}
+
+/* A library card: the console itself, its name and how many games. */
+static void console_card(int c, int x, int y, int on) {
+    Rgba k = console_rgba(c, 255);
+    fill_rrect(x, y, GH_CW, GH_CH, 12, rgba(k.r / 3 + 10, k.g / 3 + 12, k.b / 3 + 22, 235));
+    for (int i = 0; i < 6; i++) fill_rrect(x, y, GH_CW, GH_CH - i * 9, 12, rgba(k.r, k.g, k.b, 9));   /* glow from the top */
+    stroke_rrect(x, y, GH_CW, GH_CH, 12, on ? rgba(255, 255, 255, 0) : EDGE);
+    SDL_Texture *t = console_art(c);
+    if (t) {
+        int aw = on ? 96 : 87, ah = aw * 2 / 3;
+        SDL_Rect d = { x + (GH_CW - aw) / 2, y + (on ? 0 : 3), aw, ah };
+        SDL_RenderCopy(g_ren, t, NULL, &d);
+    }
+    const char *nm = text_width(F_BODY_B, CONSOLES[c].name) <= GH_CW - 52 ? CONSOLES[c].name : CONSOLES[c].shortname;
+    char line[48]; text_fit(F_BODY_B, nm, GH_CW - 52, line, sizeof line);
+    text_draw(F_BODY_B, line, x + 9, y + GH_CH - 21, WHITE);
+    char cnt[16]; snprintf(cnt, sizeof cnt, "%d", shelf_n[c]);
+    text_draw_right(F_SMALL, cnt, x + GH_CW - 9, y + GH_CH - 18, rgba(255, 255, 255, 170));
+    if (on) focus_ring(x, y, GH_CW, GH_CH, 12);
+}
 
 static void draw_games_home(void) {
     char sub[40]; fmt_count(sub, sizeof sub, game_total());
@@ -1095,7 +971,7 @@ static void draw_games_home(void) {
     SDL_RenderSetClipRect(g_ren, &clip);
 
     float target = 0;
-    if (gh_row == 1) { int r = gh_card / 4; target = r >= 1 ? (r - 1) * GH_CROWH + 108 : 0; if (!nrecent_g && r < 2) target = 0; }
+    if (gh_row == 1) { int r = gh_card / GH_COLS; target = GH_CARDS_Y + r * GH_CROWH + GH_CH - 244; if (target < 0) target = 0; }
     gh_scroll += (target - gh_scroll) * 0.25f;
     int oy = -(int)gh_scroll;
 
@@ -1119,19 +995,10 @@ static void draw_games_home(void) {
 
     text_draw(F_SMALL, "LIBRARY", 20, GH_CARDS_Y - 17 + oy, FAINT);
     for (int k = 0; k < nshelves; k++) {
-        int c = shelves[k], r = k / 4, col = k % 4;
+        int c = shelves[k], r = k / GH_COLS, col = k % GH_COLS;
         int x = 20 + col * (GH_CW + 8), y = GH_CARDS_Y + r * GH_CROWH + oy;
         if (y > SCREEN_H || y + GH_CH < 40) continue;
-        int on = gh_row == 1 && k == gh_card;
-        console_tile(c, x, y, GH_CW, GH_CH, 10);
-        if (on) focus_ring(x, y, GH_CW, GH_CH, 10);
-        const char *nm = text_width(F_BODY_B, CONSOLES[c].name) <= GH_CW - 16 ? CONSOLES[c].name : CONSOLES[c].shortname;
-        char line[48]; text_fit(F_BODY_B, nm, GH_CW - 16, line, sizeof line);
-        text_draw(F_BODY_B, line, x + 9, y + 5, WHITE);
-        char cnt[32];
-        if (c == C_EMUS || c == C_APPS) snprintf(cnt, sizeof cnt, "%d", shelf_n[c]);
-        else fmt_count(cnt, sizeof cnt, shelf_n[c]);
-        text_draw(F_SMALL, cnt, x + 9, y + 23, rgba(255, 255, 255, 200));
+        console_card(c, x, y, gh_row == 1 && k == gh_card);
     }
     SDL_RenderSetClipRect(g_ren, NULL);
     const char *h[][2] = { { "x", gh_row == 0 ? "Play" : "Open" }, { "o", "Home" } };
@@ -1154,8 +1021,8 @@ static void update_games_home(void) {
     } else {
         if (P(LEFT) && gh_card > 0) gh_card--;
         if (P(RIGHT) && gh_card < nshelves - 1) gh_card++;
-        if (P(DOWN)) { if (gh_card + 4 < nshelves) gh_card += 4; else if (gh_card / 4 < (nshelves - 1) / 4) gh_card = nshelves - 1; }
-        if (P(UP)) { if (gh_card >= 4) gh_card -= 4; else if (nrecent_g) gh_row = 0; }
+        if (P(DOWN)) { if (gh_card + GH_COLS < nshelves) gh_card += GH_COLS; else if (gh_card / GH_COLS < (nshelves - 1) / GH_COLS) gh_card = nshelves - 1; }
+        if (P(UP)) { if (gh_card >= GH_COLS) gh_card -= GH_COLS; else if (nrecent_g) gh_row = 0; }
         if (P(CROSS)) open_shelf(shelves[gh_card]);
     }
 }
