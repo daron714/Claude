@@ -56,6 +56,15 @@ Game *library_find_src(const char *src);
 int  library_rom_launcher(int console, const char **core, const char **argv0, Game **fallback);
 int  library_has_retroarch(void);
 
+/* "Play with": everything installed that can play this console, best first.
+   key is a RetroArch core path or an emulator app's src; pass it to
+   library_set_choice to make it the console's default (an empty key goes
+   back to Pocket's pick). The choice wins over config.txt's emu.<console>. */
+typedef struct { char label[64]; char note[48]; char key[300]; } LaunchOpt;
+int  library_launch_options(int console, LaunchOpt *out, int max);
+void library_set_choice(int console, const char *key);
+const char *library_choice(int console);
+
 /* Icons: call every frame a tile is visible. Returns 1 when g->icon holds bytes
    (PNG/JPEG). The UI turns them into a texture and then calls library_icon_done
    to free the bytes. library_icon_forget lets an icon be loaded again later. */

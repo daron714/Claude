@@ -17,8 +17,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
-Config g_cfg = { "192.168.1.50", 8765, "change-me", 1 };
+Config g_cfg = { "192.168.1.50", 8765, "change-me", 1, 1 };
 
 /* ---------- config ---------- */
 int config_load(const char *path) {
@@ -33,6 +34,7 @@ int config_load(const char *path) {
         else if (!strcmp(line, "port"))    g_cfg.port = atoi(v);
         else if (!strcmp(line, "token"))   snprintf(g_cfg.token, sizeof g_cfg.token, "%s", v);
         else if (!strcmp(line, "profile")) g_cfg.profile = atoi(v);
+        else if (!strcmp(line, "tune_retroarch")) g_cfg.tune = !(v[0] == '0' || !strcasecmp(v, "off") || !strcasecmp(v, "no"));
     }
     fclose(f);
     return 0;

@@ -54,7 +54,29 @@ int main(int argc, char **argv) {
     const char *core, *argv0; Game *fb;
     CHECK(library_rom_launcher(C_NES, &core, &argv0, &fb) && ends(core, "RetroArch/CORES/fceumm_libretro.PBP") && ends(argv0, "RetroArch/EBOOT.PBP"),
           "NES plays in RetroArch's fceumm core");
-    CHECK(library_rom_launcher(C_SNES, &core, &argv0, &fb) && ends(core, "snes9x2005_libretro.PBP"), "SNES prefers snes9x2005 (fast on PSP)");
+    CHECK(library_rom_launcher(C_SNES, &core, &argv0, &fb) && ends(core, "snes9x2002_libretro.PBP"), "SNES prefers snes9x2002 (fastest on PSP)");
+
+    /* "Play with": options in order, and the player's pick wins */
+    LaunchOpt opts[8];
+    int no = library_launch_options(C_SNES, opts, 8);
+    CHECK(no == 3 && !strcmp(opts[0].label, "snes9x2002") && !strcmp(opts[1].label, "snes9x2005") && !strcmp(opts[2].label, "snes9x"),
+          "SNES options: 2002, 2005, snes9x");
+    CHECK(no > 0 && strstr(opts[0].note, "Fastest"), "2002 explains itself");
+    library_set_choice(C_SNES, opts[1].key);
+    CHECK(library_rom_launcher(C_SNES, &core, &argv0, &fb) && ends(core, "snes9x2005_libretro.PBP") && ends(argv0, "RetroArch/EBOOT.PBP"), "picked 2005 is used");
+    library_set_choice(C_SNES, "ms0:/PSP/GAME/RetroArch/CORES/gone_libretro.PBP");
+    CHECK(library_rom_launcher(C_SNES, &core, &argv0, &fb) && ends(core, "snes9x2002_libretro.PBP"), "a pick that's gone falls back");
+    library_set_choice(C_SNES, "");
+    no = library_launch_options(C_NES, opts, 8);
+    CHECK(no == 2 && !strcmp(opts[0].label, "fceumm") && !strcmp(opts[1].label, "NES Emulator") && !strcmp(opts[1].note, "Opens its own menu"),
+          "NES options: core then the emulator app");
+    if (no == 2) {
+        library_set_choice(C_NES, opts[1].key);
+        CHECK(!library_rom_launcher(C_NES, &core, &argv0, &fb) && fb && !strcmp(fb->title, "NES Emulator"), "picking the app opens the app");
+        library_set_choice(C_NES, NULL);
+    }
+    library_set_choice(C_ARCADE, "");
+    CHECK(library_rom_launcher(C_ARCADE, &core, &argv0, &fb) && !strcmp(core, "ms0:/PSP/GAME/FBA/EBOOT.PBP"), "config override still applies without a pick");
     CHECK(library_rom_launcher(C_GBA, &core, &argv0, &fb) && ends(core, "gpsp_libretro.PBP"), "GBA uses gpsp core");
     CHECK(!library_rom_launcher(C_MD, &core, &argv0, &fb) && !fb, "Genesis: no core, no emulator -> not playable");
     CHECK(library_rom_launcher(C_ARCADE, &core, &argv0, &fb) && !strcmp(core, "ms0:/PSP/GAME/FBA/EBOOT.PBP"), "emu.arcade override from config.txt");

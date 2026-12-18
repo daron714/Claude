@@ -95,7 +95,7 @@ touch("ROMS/unsorted.zip")                                               # no fo
 touch("ROMS/NES/notes.txt")                                              # not a ROM
 touch("PSP/GAME/NESEMU/ROMS/Castle Hop.nes")                             # ROM inside an emulator folder
 make_pbp(out / "PSP/GAME/RetroArch/EBOOT.PBP", "RetroArch", "MG", (60, 60, 60))
-for core in ("fceumm_libretro.PBP", "snes9x_libretro.PBP", "snes9x2005_libretro.PBP", "gpsp_libretro.PBP"):
+for core in ("fceumm_libretro.PBP", "snes9x_libretro.PBP", "snes9x2005_libretro.PBP", "snes9x2002_libretro.PBP", "gpsp_libretro.PBP"):
     touch(f"PSP/GAME/RetroArch/CORES/{core}")
 (out / "PSP/GAME/Pocket").mkdir(parents=True, exist_ok=True)
 (out / "PSP/GAME/Pocket/config.txt").write_text("bridge=1.2.3.4\nemu.arcade=ms0:/PSP/GAME/FBA/EBOOT.PBP\n")

@@ -16,3 +16,7 @@ python3 "$HERE/make_music_fixtures.py" "$TMP/ms0" > /dev/null
 cc -O1 -Wno-format-truncation -I"$HERE/../src" $(pkg-config --cflags sdl2 SDL2_mixer) -o "$TMP/test_music" \
    "$HERE/test_music.c" "$HERE/../src/music.c" $(pkg-config --libs sdl2 SDL2_mixer)
 "$TMP/test_music" "$TMP/ms0"
+
+# RetroArch settings Pocket keeps tuned
+cc -O1 -Wall -I"$HERE/../src" -o "$TMP/test_retrotune" "$HERE/test_retrotune.c" "$HERE/../src/retrotune.c"
+mkdir -p "$TMP/RETROARCH" && "$TMP/test_retrotune" "$TMP/RETROARCH"

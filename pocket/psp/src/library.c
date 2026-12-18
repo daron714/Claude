@@ -522,7 +522,9 @@ static char override_core[C_COUNT][200];
 
 static const char *CORE_PREFS[C_COUNT][5] = {
     [C_NES]    = { "fceumm", "nestopia", "quicknes" },
-    [C_SNES]   = { "snes9x2005", "snes9x2002", "snes9x2010", "snes9x" },
+    /* snes9x2002 is the only SNES core that holds full speed in most games on a
+       333 MHz PSP; 2005 is more accurate but slower. "Play with" switches. */
+    [C_SNES]   = { "snes9x2002", "snes9x2005", "snes9x2005_plus", "snes9x2010", "snes9x" },
     [C_GB]     = { "gambatte", "gearboy", "tgbdual", "mgba" },
     [C_GBC]    = { "gambatte", "gearboy", "tgbdual", "mgba" },
     [C_GBA]    = { "gpsp", "mgba", "vba" },
@@ -614,9 +616,84 @@ static void pick_fallbacks(void) {
         if (fallback_emu[fam[k][0]] < 0) fallback_emu[fam[k][0]] = fallback_emu[fam[k][1]];
 }
 
+/* ---------- "Play with": the player's own pick per console ---------- */
+static char choice[C_COUNT][300];
+
+static int core_matches(const char *file, const char *pref) {
+    size_t pl = strlen(pref);
+    return !strncasecmp(file, pref, pl) && (file[pl] == '_' || file[pl] == '.');
+}
+/* Is games[i] an emulator app for this console? */
+static int emu_for(int i, int c) {
+    int ec = guess_console(games[i].title);
+    if (ec < 0) ec = folder_console(games[i].src);
+    if (ec == c) return 1;
+    return (c == C_GBC && ec == C_GB) || (c == C_GB && ec == C_GBC) || ((c == C_SMS || c == C_GG) && ec == C_MD) || (c == C_GG && ec == C_SMS);
+}
+
+static const struct { const char *core, *note; } CORE_NOTES[] = {
+    { "snes9x2002", "Fastest. Plays most games" },
+    { "snes9x2005_plus", "Better sound, slower" },
+    { "snes9x2005", "More accurate, slower" },
+    { "snes9x2010", "Too slow on PSP" },
+    { "snes9x", "Too slow on PSP" },
+    { "gpsp", "Fastest. Best for GBA" },
+    { "mgba", "Accurate but slow on PSP" },
+    { "vba", "Slow on PSP" },
+    { "gambatte", "Accurate, full speed" },
+    { "fceumm", "Full speed" },
+    { "picodrive", "Full speed" },
+};
+
+int library_launch_options(int console, LaunchOpt *out, int max) {
+    int n = 0;
+    if (console < 0 || console >= C_COUNT || !library_ready()) return 0;
+    for (int p = 0; p < 5 && CORE_PREFS[console][p]; p++)
+        for (int i = 0; i < ncores && n < max; i++) {
+            if (!core_matches(cores[i], CORE_PREFS[console][p])) continue;
+            /* "snes9x2005" also matches "snes9x2005_plus" only via its own entry */
+            int dup = 0;
+            for (int k = 0; k < n; k++) if (strstr(out[k].key, cores[i])) dup = 1;
+            if (dup) continue;
+            LaunchOpt *o = &out[n++];
+            snprintf(o->key, sizeof o->key, "%sCORES/%s", ra_dir, cores[i]);
+            snprintf(o->label, sizeof o->label, "%s", cores[i]);
+            char *u = strstr(o->label, "_libretro"); if (!u) u = strrchr(o->label, '.'); if (u) *u = 0;
+            o->note[0] = 0;
+            for (size_t k = 0; k < sizeof CORE_NOTES / sizeof *CORE_NOTES; k++)
+                if (core_matches(cores[i], CORE_NOTES[k].core)) { snprintf(o->note, sizeof o->note, "%s", CORE_NOTES[k].note); break; }
+            if (!o->note[0]) snprintf(o->note, sizeof o->note, "RetroArch");
+        }
+    for (int i = 0; i < ngames && n < max; i++) {
+        if (games[i].kind != K_EMU || !emu_for(i, console)) continue;
+        if (ra_eboot[0] && !strcasecmp(games[i].src, ra_eboot)) continue;   /* RetroArch: its cores are listed above */
+        LaunchOpt *o = &out[n++];
+        snprintf(o->key, sizeof o->key, "%s", games[i].src);
+        snprintf(o->label, sizeof o->label, "%s", games[i].title);
+        snprintf(o->note, sizeof o->note, "Opens its own menu");
+    }
+    return n;
+}
+
+void library_set_choice(int console, const char *key) {
+    if (console < 0 || console >= C_COUNT) return;
+    snprintf(choice[console], sizeof choice[console], "%s", key ? key : "");
+}
+const char *library_choice(int console) { return console >= 0 && console < C_COUNT ? choice[console] : ""; }
+
 int library_rom_launcher(int console, const char **core, const char **argv0, Game **fallback) {
     *core = *argv0 = NULL; *fallback = NULL;
     if (console < 0 || console >= C_COUNT) return 0;
+    if (choice[console][0]) {
+        const char *base = strrchr(choice[console], '/'); base = base ? base + 1 : choice[console];
+        for (int i = 0; i < ncores; i++)
+            if (!strcasecmp(cores[i], base) && !strncasecmp(choice[console], ra_dir, strlen(ra_dir))) {
+                *core = choice[console]; *argv0 = ra_eboot; return 1;
+            }
+        for (int i = 0; i < ngames; i++)
+            if (games[i].kind == K_EMU && !strcasecmp(games[i].src, choice[console])) { *fallback = &games[i]; return 0; }
+        /* the pick isn't installed any more: fall through to the usual choice */
+    }
     if (override_core[console][0]) { *core = *argv0 = override_core[console]; return 1; }
     if (core_path[console][0]) { *core = core_path[console]; *argv0 = ra_eboot; return 1; }
     if (fallback_emu[console] >= 0) *fallback = &games[fallback_emu[console]];

@@ -6,6 +6,7 @@ typedef struct {
     int  port;          /* bridge port, default 8765 */
     char token[64];     /* shared secret, must match bridge */
     int  profile;       /* PSP network profile slot (1 = first in Network Settings) */
+    int  tune;          /* 1 = keep RetroArch's emulator settings tuned for the PSP */
 } Config;
 
 extern Config g_cfg;
