@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>DWAppGroup</key><string>group.$(DW_ID)</string>
+	<key>NSCalendarsFullAccessUsageDescription</key><string>Shows your events and a countdown to the next one. Desk Widgets never changes your calendar.</string>
+	<key>NSLocationWhenInUseUsageDescription</key><string>Shows the weather where you are. Your location is rounded to about 1 km first.</string>
+	<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>$(DW_ID)</string><key>CFBundleURLSchemes</key><array><string>deskwidgets</string></array></dict></array>
+</dict>
+</plist>
