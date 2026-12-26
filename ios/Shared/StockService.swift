@@ -11,11 +11,13 @@ struct Quote: Codable, Equatable, Identifiable {
     var short: String { ["^GSPC": "S&P 500", "^IXIC": "Nasdaq", "^DJI": "Dow Jones"][symbol] ?? symbol }
 }
 
+struct Listing: Identifiable, Equatable { var symbol: String, name: String; var id: String { symbol } }
+
 /// Where prices come from. To replace Yahoo Finance, write another type with these two
 /// functions and change the one line `StockService.source`. Nothing else has to change.
 protocol QuoteSource: Sendable {
     func quote(_ symbol: String) async throws -> Quote
-    func search(_ text: String) async throws -> [(symbol: String, name: String)]
+    func search(_ text: String) async throws -> [Listing]
 }
 
 enum StockService {
@@ -58,11 +60,11 @@ struct YahooSource: QuoteSource {
                      previous: r.meta.previousClose ?? r.meta.chartPreviousClose ?? price, day: day,
                      date: r.meta.regularMarketTime.map { Date(timeIntervalSince1970: $0) } ?? .now)
     }
-    func search(_ text: String) async throws -> [(symbol: String, name: String)] {
+    func search(_ text: String) async throws -> [Listing] {
         var c = URLComponents(string: "https://query1.finance.yahoo.com/v1/finance/search")!
         c.queryItems = [.init(name: "q", value: text), .init(name: "quotesCount", value: "10"), .init(name: "newsCount", value: "0")]
         return try JSONDecoder().decode(Found.self, from: await Net.data(c.url!)).quotes.compactMap { q in
-            q.symbol.map { ($0, q.shortname ?? q.longname ?? $0) }
+            q.symbol.map { Listing(symbol: $0, name: q.shortname ?? q.longname ?? $0) }
         }
     }
 }

@@ -49,7 +49,7 @@ struct Provider: AppIntentTimelineProvider {
             let hour = Calendar.current.dateInterval(of: .hour, for: now)!.start
             let entries = [entry(now, content)] + (1..<5).map { entry(hour.addingTimeInterval(Double($0) * 3600), .weather(w, p)) }
             return Timeline(entries: entries, policy: .after(now.addingTimeInterval(p == nil ? 1800 : 900)))
-        case .weather, .stocks(_, .some): return Timeline(entries: [entry(now, content)], policy: .after(now.addingTimeInterval(900)))
+        case .weather, .stocks(_, .some(_)): return Timeline(entries: [entry(now, content)], policy: .after(now.addingTimeInterval(900)))
         default: return Timeline(entries: [entry(now, content)], policy: .after(now.addingTimeInterval(1200)))
         }
     }

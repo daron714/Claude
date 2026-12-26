@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// Drives the real Simulator: the app's screens, then real widgets on the real Home Screen.

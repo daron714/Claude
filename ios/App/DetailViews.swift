@@ -146,7 +146,7 @@ struct StockSections: View {
     @Environment(AppModel.self) private var model
     @State private var list = Store.tickers
     @State private var search = ""
-    @State private var found: [(symbol: String, name: String)] = []
+    @State private var found: [Listing] = []
     @State private var message: String?
 
     var body: some View {
@@ -169,7 +169,7 @@ struct StockSections: View {
         Section("Add") {
             TextField("Company or symbol", text: $search).autocorrectionDisabled().textInputAutocapitalization(.never).accessibilityIdentifier("stock-search")
                 .task(id: search) { await find() }
-            ForEach(found, id: \.symbol) { f in
+            ForEach(found) { f in
                 Button { list.append(f.symbol); search = ""; found = []; save() } label: {
                     HStack { VStack(alignment: .leading) { Text(f.symbol).foregroundStyle(Color.primary); Text(f.name).font(.footnote).foregroundStyle(.secondary) }; Spacer(); Image(systemName: "plus.circle") }
                 }.disabled(list.contains(f.symbol))

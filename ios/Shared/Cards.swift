@@ -167,14 +167,14 @@ struct BatteryFace: View {
         case .small:
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top) {
-                    Num(level, 50, unit: "%", color: tint).widgetAccentable()
+                    Num(level, 50, unit: "%", color: hue).widgetAccentable()
                     Spacer(minLength: 0)
                     symbol(15)
                 }
                 Spacer(minLength: 4)
                 BarView(to: r.level, height: 10)
                 Spacer(minLength: 6)
-                Lbl(headline, 14, strong: true, color: tint)
+                Lbl(headline, 14, strong: true, color: hue)
                 Lbl(r.lowPower ? "Low Power on" : "Low Power off", 11.5, dim: true)
                 Lbl(stamp(r.date, "Read"), 10.5, dim: true).padding(.top, 1)
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -192,7 +192,7 @@ struct BatteryFace: View {
                     VStack(alignment: .leading, spacing: 4) {
                         if t.look == .daylight { Num(level, 54, unit: "%") }
                         symbol(20)
-                        Lbl(headline, 17, strong: true, color: tint)
+                        Lbl(headline, 17, strong: true, color: hue)
                         if r.alert > 0 { Lbl(r.stateText, 13) }
                         Lbl(r.lowPower ? "Low Power on" : "Low Power off", 13, dim: true)
                     }.frame(maxWidth: .infinity, alignment: .leading)
@@ -206,16 +206,16 @@ struct BatteryFace: View {
             }
         }
     }
-    private var tint: Color? { r.alert == 0 ? nil : t.fill }
+    private var hue: Color? { r.alert == 0 ? nil : t.fill }
     private func symbol(_ s: CGFloat) -> some View {
         Image(systemName: r.state == .charging || r.state == .full ? "bolt.fill" : r.alert > 0 ? "exclamationmark.triangle.fill" : r.lowPower ? "leaf.fill" : "battery.100percent")
-            .font(.system(size: s * t.k)).foregroundStyle(tint ?? t.accent).accessibilityHidden(true)
+            .font(.system(size: s * t.k)).foregroundStyle(hue ?? t.accent).accessibilityHidden(true)
     }
     private var side: some View {
         VStack(alignment: .leading, spacing: 3) {
             if t.look == .daylight || t.prefersBars {
                 HStack(alignment: .center, spacing: 14) {
-                    Num(level, 56, unit: "%", color: tint).widgetAccentable()
+                    Num(level, 56, unit: "%", color: hue).widgetAccentable()
                     if t.prefersBars { facts }
                 }
             }
@@ -224,7 +224,7 @@ struct BatteryFace: View {
     }
     private var facts: some View {
         VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 5) { if r.alert > 0 || r.state != .unplugged { symbol(13) }; Lbl(headline, 16, strong: true, color: tint) }
+            HStack(spacing: 5) { if r.alert > 0 || r.state != .unplugged { symbol(13) }; Lbl(headline, 16, strong: true, color: hue) }
             Lbl(r.lowPower ? "Low Power on" : "Low Power off", 12.5)
             Lbl(stamp(r.date, "Read"), 11.5, dim: true)
         }
@@ -331,7 +331,7 @@ struct WeatherFace: View {
 struct StocksFace: View {
     @Environment(\.theme) private var t
     var size: CardSize, quotes: [Quote], problem: String?
-    private func tint(_ q: Quote) -> Color { q.up ? t.good : t.bad }
+    private func hue(_ q: Quote) -> Color { q.up ? t.good : t.bad }
     private func change(_ q: Quote) -> String { (q.up ? "▲ " : "▼ ") + q.changeText.dropFirst() }
     private var latest: Date { quotes.map(\.date).max() ?? .now }
 
@@ -342,10 +342,10 @@ struct StocksFace: View {
             VStack(alignment: .leading, spacing: 1) {
                 Lbl(q.short, 12.5, strong: true, mayCut: true)
                 Num(q.priceText, 27).widgetAccentable()
-                Lbl(change(q), 13, strong: true, color: tint(q))
-                Spark(values: q.day, color: tint(q)).frame(minHeight: 14)
+                Lbl(change(q), 13, strong: true, color: hue(q))
+                Spark(values: q.day, color: hue(q)).frame(minHeight: 14)
                 ForEach(quotes.dropFirst().prefix(1)) { r in
-                    HStack(spacing: 4) { Lbl(r.short, 11.5, dim: true, mayCut: true); Spacer(minLength: 2); Lbl(change(r), 11.5, color: tint(r)).layoutPriority(1) }
+                    HStack(spacing: 4) { Lbl(r.short, 11.5, dim: true, mayCut: true); Spacer(minLength: 2); Lbl(change(r), 11.5, color: hue(r)).layoutPriority(1) }
                 }
                 Lbl(problem == nil ? stamp(latest, "Delayed") : "Offline, " + stamp(latest, ""), 10, dim: true)
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -372,10 +372,10 @@ struct StocksFace: View {
                             Lbl(q.short, 14, strong: true, mayCut: true)
                             if q.short == q.symbol { Lbl(q.name, 10.5, dim: true, mayCut: true) }
                         }.frame(width: 96 * t.k, alignment: .leading)
-                        Spark(values: q.day, color: tint(q)).frame(maxHeight: 26)
+                        Spark(values: q.day, color: hue(q)).frame(maxHeight: 26)
                         VStack(alignment: .trailing, spacing: 1) {
                             Num(q.priceText, 15)
-                            Lbl(change(q), 12, color: tint(q))
+                            Lbl(change(q), 12, color: hue(q))
                         }.frame(width: 88 * t.k, alignment: .trailing)
                     }.frame(maxHeight: 48 * t.k)
                 }
@@ -386,8 +386,8 @@ struct StocksFace: View {
     }
     private func cell(_ q: Quote) -> some View {
         VStack(spacing: 1) {
-            HStack(spacing: 4) { Lbl(q.short, 12, strong: true, mayCut: true); Spacer(minLength: 2); Lbl(change(q), 11.5, color: tint(q)).layoutPriority(1) }
-            HStack(spacing: 8) { Num(q.priceText, 14).layoutPriority(1); Spark(values: q.day, color: tint(q)).frame(height: 15) }
+            HStack(spacing: 4) { Lbl(q.short, 12, strong: true, mayCut: true); Spacer(minLength: 2); Lbl(change(q), 11.5, color: hue(q)).layoutPriority(1) }
+            HStack(spacing: 8) { Num(q.priceText, 14).layoutPriority(1); Spark(values: q.day, color: hue(q)).frame(height: 15) }
         }
     }
     private var footer: some View {
