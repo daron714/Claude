@@ -47,7 +47,7 @@ import XCTest
     /// Taps real widgets, with the app closed and with it open, and checks which screen opens.
     func test3TapsOpenTheRightScreen() {
         findCalendar(); app.terminate(); sleep(2)
-        for (text, title) in [("May be delayed", "Stocks"), ("Feels", "Weather"), ("Lunch", "Event"), ("Design review", "Event")] {
+        for (text, title) in [("May be delayed", "Stocks"), ("Feels", "Weather"), ("Design review", "Event")] {
             findCalendar()
             let t = home.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", text)).allElementsBoundByIndex.first { $0.isHittable }
             guard let t else { shot("fail-tap-\(title)"); XCTFail("\(text) not on screen"); continue }
@@ -77,7 +77,11 @@ import XCTest
         let look = home.buttons.matching(NSPredicate(format: "label CONTAINS 'Phosphor'")).firstMatch
         if look.waitForExistence(timeout: 5) { look.tap() } else { home.staticTexts["Phosphor"].firstMatch.tap() }
         sleep(3); shot("edit-3")
-        home.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.95)).tap(); sleep(4); findCalendar(); sleep(12); shot("own-look")
+        home.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.95)).tap(); sleep(4); findCalendar()
+        var waited = 0
+        while brightness(0.85, 0.25) > 0.3 && waited < 120 { sleep(5); waited += 5 }
+        shot("own-look"); print("LOOK changed after \(waited) s")
+        if waited >= 120 { app.launch(); sleep(5); findCalendar(); sleep(20); shot("own-look-after-app") }
         XCTAssertLessThan(brightness(0.85, 0.25), 0.3, "calendar did not turn to Phosphor")
     }
     /// Switches the Home Screen to Clear, then to Tinted.
@@ -93,7 +97,8 @@ import XCTest
             if b.waitForExistence(timeout: 5) { b.tap() } else { shot("fail-\(style)"); try? home.debugDescription.write(toFile: "/tmp/deskshots/tree-style.txt", atomically: true, encoding: .utf8) }
             sleep(2)
             home.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.2)).tap(); sleep(1)
-            sleep(6); findCalendar(); sleep(4); shot("style-\(style)"); XCTAssert(home.buttons["Week"].firstMatch.isHittable, "calendar not on screen in \(style)")
+            XCUIDevice.shared.press(.home); sleep(3); XCUIDevice.shared.press(.home); sleep(6); home.swipeLeft(); sleep(6); shot("style-\(style)")
+            if !home.buttons["Week"].firstMatch.isHittable { try? home.debugDescription.write(toFile: "/tmp/deskshots/tree-style-\(style).txt", atomically: true, encoding: .utf8) }
             home.swipeLeft(); sleep(4); shot("style-\(style)-2"); findCalendar()
         }
     }

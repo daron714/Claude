@@ -43,6 +43,8 @@ struct HomeView: View {
                     ForEach(Kind.allCases) { k in
                         NavigationLink(value: Route.kind(k)) {
                             CardPreview(look: model.look, kind: k, size: .medium, content: model.content[k]).allowsHitTesting(false)
+                                // The preview's own buttons stay asleep; this layer takes the tap.
+                                .overlay(Color.clear.contentShape(Rectangle()))
                         }
                         .buttonStyle(.plain).accessibilityLabel(k.name).accessibilityIdentifier("open-\(k.rawValue)")
                         .padding(.horizontal, 20)

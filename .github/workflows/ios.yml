@@ -46,7 +46,7 @@ jobs:
         run: |
           set +e
           xcodebuild test-without-building -project DeskWidgets.xcodeproj -scheme DeskWidgets -destination "id=$U" -derivedDataPath /tmp/dd -parallel-testing-enabled NO -only-testing:DeskWidgetsUITests > /tmp/ui.log 2>&1; r=$?
-          grep -E "error:|Test Case.*(passed|failed)" /tmp/ui.log | cut -c1-400 | head -40
+          grep -E "error:|LOOK|Test Case.*(passed|failed)" /tmp/ui.log | cut -c1-400 | head -40
           xcrun simctl spawn $U log show --last 10m --predicate 'process == "WidgetsExtension"' --style compact 2>/dev/null | grep -iE "fatal|crash|exception" | head -10; exit $r
       - name: Save the pictures
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
