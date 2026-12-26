@@ -67,7 +67,7 @@ struct WidgetView: View {
     }
 }
 
-private func make(_ kind: Kind, _ about: LocalizedStringResource) -> some WidgetConfiguration {
+private func make(_ kind: Kind, _ about: String) -> some WidgetConfiguration {
     AppIntentConfiguration(kind: kind.rawValue, intent: LookIntent.self, provider: Provider(kind: kind)) { WidgetView(entry: $0) }
         .configurationDisplayName(kind.name)
         .description(about)

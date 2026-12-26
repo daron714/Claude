@@ -23,33 +23,37 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build
+        id: build
         run: |
           set -o pipefail
           xcodebuild -version; xcrun simctl list runtimes | grep iOS
           U=$(xcrun simctl list devices available | awk -v s="-- ${{ matrix.sim }}" '/^--/{on=index($0,s)==1} on' | grep "${{ matrix.phone }}" | tail -1 | grep -oE '[0-9A-F-]{36}'); echo "U=$U" >> $GITHUB_ENV
           xcrun simctl boot $U &
-          xcodebuild build-for-testing -project DeskWidgets.xcodeproj -scheme DeskWidgets -destination "id=$U" -derivedDataPath /tmp/dd CODE_SIGN_IDENTITY=- > /tmp/build.log 2>&1 || { grep -E "error|warning: unre" /tmp/build.log | sort -u | head -60; tail -5 /tmp/build.log; exit 1; }
+          xcodebuild build-for-testing -IDEBuildingContinueBuildingAfterErrors=YES -project DeskWidgets.xcodeproj -scheme DeskWidgets -destination "id=$U" -derivedDataPath /tmp/dd CODE_SIGN_IDENTITY=- > /tmp/build.log 2>&1 || { grep -E "error|warning: unre" /tmp/build.log | sort -u | head -60; tail -5 /tmp/build.log; exit 1; }
           grep -E "warning:" /tmp/build.log | grep ios/ | sort -u | head -30 || true
       - name: Check it builds for a real iPhone
         run: xcodebuild build -quiet -project DeskWidgets.xcodeproj -scheme DeskWidgets -configuration Release -destination 'generic/platform=iOS' -derivedDataPath /tmp/dd2 CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error" | head -30; test ${PIPESTATUS[0]} = 0
       - name: Unit tests and card pictures
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
+          set +e
           xcrun simctl bootstatus $U; xcrun simctl install $U /tmp/dd/Build/Products/Debug-iphonesimulator/DeskWidgets.app
           B=$(grep -oE 'DW_ID = .*' Config/DeskWidgets.xcconfig | cut -d' ' -f3)
           xcrun simctl privacy $U grant calendar $B; xcrun simctl privacy $U grant location $B; xcrun simctl location $U set 41.8781,-87.6298
           xcodebuild test-without-building -project DeskWidgets.xcodeproj -scheme DeskWidgets -destination "id=$U" -derivedDataPath /tmp/dd -parallel-testing-enabled NO -only-testing:DeskWidgetsTests > /tmp/unit.log 2>&1; r=$?
           grep -E "error:|Test Case.*(passed|failed)|do not fit|needs [0-9]+ pt" /tmp/unit.log | cut -c1-400 | sort -u | head -150; exit $r
       - name: App and Home Screen tests
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
+          set +e
           xcodebuild test-without-building -project DeskWidgets.xcodeproj -scheme DeskWidgets -destination "id=$U" -derivedDataPath /tmp/dd -parallel-testing-enabled NO -only-testing:DeskWidgetsUITests > /tmp/ui.log 2>&1; r=$?
           grep -E "error:|Test Case.*(passed|failed)" /tmp/ui.log | cut -c1-400 | head -40
           xcrun simctl spawn $U log show --last 10m --predicate 'process == "WidgetsExtension"' --style compact 2>/dev/null | grep -iE "fatal|crash|exception" | head -10; exit $r
       - name: Save the pictures
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
-          D=TestResults/${{ matrix.out }}; rm -rf $D; mkdir -p $D; cp /tmp/deskshots/* $D/ 2>/dev/null; ls $D | wc -l
+          set +e
+          D=TestResults/${{ matrix.out }}; rm -rf $D; mkdir -p $D; cp /tmp/deskshots/* $D/ || true; ls $D | wc -l
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A TestResults; git commit -qm "Update Simulator pictures from test run" || exit 0
           for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done
