@@ -9,7 +9,13 @@ permissions:
 concurrency: {group: ios, cancel-in-progress: true}
 jobs:
   test:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: macos-26, sim: 'iOS 26', phone: 'iPhone 17 (', out: ios26}
+          - {os: macos-15, sim: 'iOS 18', phone: 'iPhone 16 (', out: ios18}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults: {run: {working-directory: ios}}
     steps:
@@ -17,7 +23,8 @@ jobs:
       - name: Build
         run: |
           set -o pipefail
-          U=$(xcrun simctl list devices available "iOS 26.5" | grep "iPhone 17 (" | head -1 | grep -oE '[0-9A-F-]{36}'); echo "U=$U" >> $GITHUB_ENV
+          xcodebuild -version; xcrun simctl list runtimes | grep iOS
+          U=$(xcrun simctl list devices available | awk -v s="-- ${{ matrix.sim }}" '/^--/{on=index($0,s)==1} on' | grep "${{ matrix.phone }}" | tail -1 | grep -oE '[0-9A-F-]{36}'); echo "U=$U" >> $GITHUB_ENV
           xcrun simctl boot $U &
           xcodebuild build-for-testing -project DeskWidgets.xcodeproj -scheme DeskWidgets -destination "id=$U" -derivedDataPath /tmp/dd CODE_SIGN_IDENTITY=- > /tmp/build.log 2>&1 || { grep -E "error|warning: unre" /tmp/build.log | sort -u | head -60; tail -5 /tmp/build.log; exit 1; }
           grep -E "warning:" /tmp/build.log | grep ios/ | sort -u | head -30 || true
@@ -40,7 +47,7 @@ jobs:
       - name: Save the pictures
         if: ${{ !cancelled() }}
         run: |
-          rm -rf TestResults; mkdir -p TestResults; cp /tmp/deskshots/* TestResults/ 2>/dev/null; ls TestResults | wc -l
+          D=TestResults/${{ matrix.out }}; rm -rf $D; mkdir -p $D; cp /tmp/deskshots/* $D/ 2>/dev/null; ls $D | wc -l
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A TestResults; git commit -qm "Update Simulator pictures from test run" || exit 0
-          git pull -q --rebase && git push -q
+          for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done
