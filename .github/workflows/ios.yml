@@ -15,7 +15,7 @@ jobs:
       matrix:
         include:
           - {os: macos-26, sim: 'iOS 26', phone: 'iPhone 17 (', out: ios26}
-          - {os: macos-26, sim: 'iOS 26.4', phone: 'iPhone 17 (', out: ios26-4, only: 1}
+          - {os: macos-26, sim: 'iOS 26.4', phone: 'iPhone 17 (', out: ios26-4}
           - {os: macos-15, sim: 'iOS 18', phone: 'iPhone 16 (', out: ios18}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45

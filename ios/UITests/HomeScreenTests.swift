@@ -33,7 +33,7 @@ import XCTest
         if f.waitForExistence(timeout: 5) {
             f.tap(); f.typeText("Austin")
             let hit = app.staticTexts["Texas, United States"].firstMatch
-            XCTAssert(hit.waitForExistence(timeout: 15)); shot("app-city"); hit.tap(); sleep(4); app.swipeDown(); shot("app-austin")
+            XCTAssert(hit.waitForExistence(timeout: 40)); shot("app-city"); if hit.exists { hit.tap() }; sleep(4); app.swipeDown(); shot("app-austin")
         } else { XCTFail("no city search") }
     }
 

@@ -144,7 +144,8 @@ struct WeatherSections: View {
         guard q.count > 1 else { found = []; return }
         try? await Task.sleep(for: .milliseconds(350))
         if Task.isCancelled { return }
-        do { found = try await WeatherService.search(q); if found.isEmpty { message = "No city found" } }
+        message = "Searching"
+        do { found = try await WeatherService.search(q); message = found.isEmpty ? "No city found" : nil }
         catch { if !Task.isCancelled { found = []; message = "Search needs an internet connection" } }
     }
     private func pick(_ p: Place) { city = p; Store.city = p; search = ""; found = []; typing = false; model.changed(.weather) }
@@ -194,7 +195,8 @@ struct StockSections: View {
         guard !q.isEmpty else { found = []; return }
         try? await Task.sleep(for: .milliseconds(350))
         if Task.isCancelled { return }
-        do { found = try await StockService.source.search(q); if found.isEmpty { message = "Nothing found" } }
+        message = "Searching"
+        do { found = try await StockService.source.search(q); message = found.isEmpty ? "Nothing found" : nil }
         catch { if !Task.isCancelled { found = []; message = "Search is not available right now" } }
     }
 }
