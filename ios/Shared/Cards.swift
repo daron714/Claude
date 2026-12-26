@@ -42,9 +42,9 @@ struct WidgetCard: View {
     @ViewBuilder private var face: some View {
         switch content {
         case .performance(let r?, let s): PerformanceFace(size: size, r: r, speed: s)
-        case .performance: Notice(icon: "gauge.with.dots.needle.50percent", title: "No reading yet", hint: "Open the app once")
+        case .performance: Notice(icon: "gauge.with.dots.needle.50percent", title: "No reading yet", hint: "Open app to update")
         case .battery(let r?, let log): BatteryFace(size: size, r: r, log: log)
-        case .battery: Notice(icon: "battery.50percent", title: "No reading yet", hint: "Open the app once")
+        case .battery: Notice(icon: "battery.50percent", title: "No reading yet", hint: "Open app to update")
         case .weather(let w?, let problem): WeatherFace(size: size, w: w, problem: problem, now: now)
         case .weather(nil, let problem): Notice(icon: "location.slash", title: problem ?? "No weather yet", hint: problem == "Weather unavailable" ? "It will try again soon" : "Tap to set it up")
         case .stocks(let q, let problem):
