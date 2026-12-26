@@ -9,7 +9,7 @@ enum LookChoice: String, AppEnum {
         .app: "Same as the app", .neon: "Neon", .daylight: "Daylight", .phosphor: "Phosphor",
         .colorBlock: "Color Block", .blueprint: "Blueprint", .departures: "Departures", .glass: "Clear Glass",
     ]
-    var look: Look { Look(rawValue: rawValue) ?? Store.look }
+    func look(for k: Kind) -> Look { Look(rawValue: rawValue) ?? Store.look(for: k) }
 }
 
 struct LookIntent: WidgetConfigurationIntent {

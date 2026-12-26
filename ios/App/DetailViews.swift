@@ -6,9 +6,10 @@ struct DetailView: View {
     @Environment(AppModel.self) private var model
     var kind: Kind
     var body: some View {
+        @Bindable var model = model
         List {
             Section {
-                CardPreview(look: model.look, kind: kind, size: .large, content: model.content[kind])
+                CardPreview(look: model.look(for: kind), kind: kind, size: .large, content: model.content[kind])
                     .frame(maxWidth: .infinity).listRowInsets(.init()).listRowBackground(Color.clear)
             }
             switch kind {
@@ -18,6 +19,12 @@ struct DetailView: View {
             case .stocks: StockSections()
             case .calendar: CalendarSections()
             }
+            Section {
+                Picker("Look", selection: $model.ownLooks[kind.rawValue]) {
+                    Text("Same as the others").tag(String?.none)
+                    ForEach(Look.allCases) { Text($0.name).tag(String?.some($0.rawValue)) }
+                }.accessibilityIdentifier("own-look")
+            } footer: { Text("A look for your \(kind.name) widgets only. A look you choose with Edit Widget on the Home Screen comes first.") }
         }
         .navigationTitle(kind.name).navigationBarTitleDisplayMode(.inline)
         .refreshable { await model.refresh(kind) }

@@ -37,7 +37,7 @@ On the iPhone: **Settings > Apps > Calendar > Calendar Accounts > Add Account > 
 1. Touch and hold an empty part of the Home Screen.
 2. Tap **Edit**, then **Add Widget**, and search for **Desk Widgets**.
 3. Swipe to the widget and size you want, then tap **Add Widget**.
-4. For a different look on one widget: touch and hold it, tap **Edit Widget**, then choose a look.
+4. For a different look on one widget: touch and hold it, tap **Edit Widget**, then choose a look. If the widget doesn't change, open the app, tap that widget's card, and choose a **Look** near the bottom.
 
 ## Free Apple account or paid membership
 | | Free account | Paid membership |

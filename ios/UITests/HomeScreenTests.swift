@@ -58,6 +58,7 @@ import XCTest
     }
     /// Taps the calendar widget's own buttons, then gives one widget its own look.
     func test4ButtonsAndOwnLook() {
+        app.launch(); _ = app.buttons["look-daylight"].waitForExistence(timeout: 20); app.buttons["look-daylight"].tap(); sleep(3)
         findCalendar()
         let week = home.buttons["Week"].firstMatch
         guard week.waitForExistence(timeout: 5) else { shot("fail-week"); return XCTFail("calendar buttons not found") }
@@ -81,11 +82,20 @@ import XCTest
         var waited = 0
         while brightness(0.85, 0.25) > 0.3 && waited < 120 { sleep(5); waited += 5 }
         shot("own-look"); print("LOOK changed after \(waited) s")
-        if waited >= 120 { app.launch(); sleep(5); findCalendar(); sleep(20); shot("own-look-after-app") }
         XCTAssertLessThan(brightness(0.85, 0.25), 0.3, "calendar did not turn to Phosphor")
     }
+    /// The other way to give one kind of widget its own look: in the app.
+    func test6OwnLookFromTheApp() {
+        openCard("stocks")
+        let p = app.descendants(matching: .any)["own-look"].firstMatch
+        for _ in 0..<6 where !(p.exists && p.isHittable) { app.swipeUp() }
+        p.tap(); sleep(2)
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Blueprint'")).firstMatch.tap(); sleep(3); shot("app-own-look")
+        XCUIDevice.shared.press(.home); sleep(3); findCalendar(); sleep(20); shot("own-look-app")
+        XCUIDevice.shared.press(.home)
+    }
     /// Switches the Home Screen to Clear, then to Tinted.
-    func test5ClearAndTinted() {
+    func test7ClearAndTinted() {
         findCalendar()
         for style in ProcessInfo.processInfo.isOperatingSystemAtLeast(.init(majorVersion: 26, minorVersion: 0, patchVersion: 0)) ? ["Clear", "Tinted"] : ["Tinted"] {
             home.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.80)).press(forDuration: 2.2); sleep(1)

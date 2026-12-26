@@ -26,6 +26,8 @@ enum Route: Hashable { case kind(Kind), event(Ev), help }
 
 @MainActor @Observable final class AppModel {
     var look = Store.look { didSet { Store.look = look; WidgetCenter.shared.reloadAllTimelines() } }
+    var ownLooks = Store.ownLooks { didSet { Store.ownLooks = ownLooks; WidgetCenter.shared.reloadAllTimelines() } }
+    func look(for k: Kind) -> Look { ownLooks[k.rawValue].flatMap(Look.init) ?? look }
     var content: [Kind: CardContent] = [:]
     var path: [Route] = []
     /// A tapped widget can arrive before the first screen is up; keep it until then.

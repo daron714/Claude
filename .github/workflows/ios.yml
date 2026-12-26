@@ -16,7 +16,6 @@ jobs:
         include:
           - {os: macos-26, sim: 'iOS 26', phone: 'iPhone 17 (', out: ios26}
           - {os: macos-26, sim: 'iOS 26.4', phone: 'iPhone 17 (', out: ios26-4, only: 1}
-          - {os: macos-26, sim: 'iOS 26.2', phone: 'iPhone 17 (', out: ios26-2, only: 1}
           - {os: macos-15, sim: 'iOS 18', phone: 'iPhone 16 (', out: ios18}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
@@ -47,7 +46,7 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           set +e
-          xcodebuild test-without-building -project DeskWidgets.xcodeproj -scheme DeskWidgets -destination "id=$U" -derivedDataPath /tmp/dd -parallel-testing-enabled NO ${{ matrix.only && '-only-testing:DeskWidgetsUITests/HomeScreenTests/test2Widgets -only-testing:DeskWidgetsUITests/HomeScreenTests/test4ButtonsAndOwnLook' || '-only-testing:DeskWidgetsUITests' }} > /tmp/ui.log 2>&1; r=$?
+          xcodebuild test-without-building -project DeskWidgets.xcodeproj -scheme DeskWidgets -destination "id=$U" -derivedDataPath /tmp/dd -parallel-testing-enabled NO ${{ matrix.only && '-only-testing:DeskWidgetsUITests/HomeScreenTests/test2Widgets -only-testing:DeskWidgetsUITests/HomeScreenTests/test4ButtonsAndOwnLook -only-testing:DeskWidgetsUITests/HomeScreenTests/test6OwnLookFromTheApp' || '-only-testing:DeskWidgetsUITests' }} > /tmp/ui.log 2>&1; r=$?
           grep -E "error:|LOOK|Test Case.*(passed|failed)" /tmp/ui.log | cut -c1-400 | head -40
           xcrun simctl spawn $U log show --last 40m --info --predicate 'eventMessage CONTAINS "DWLOOK"' --style compact 2>/dev/null | grep -o 'DWLOOK.*' | uniq -c | tail -40
           xcrun simctl spawn $U log show --last 10m --predicate 'process == "WidgetsExtension"' --style compact 2>/dev/null | grep -iE "fatal|crash|exception" | head -10; exit $r

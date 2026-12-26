@@ -23,17 +23,17 @@ struct Entry: TimelineEntry {
 struct Provider: AppIntentTimelineProvider {
     var kind: Kind
 
-    func placeholder(in context: Context) -> Entry { Entry(date: .now, kind: kind, look: Store.look, content: Sample.content(kind)) }
+    func placeholder(in context: Context) -> Entry { Entry(date: .now, kind: kind, look: Store.look(for: kind), content: Sample.content(kind)) }
 
     func snapshot(for c: LookIntent, in context: Context) async -> Entry {
-        Entry(date: .now, kind: kind, look: c.look.look, content: context.isPreview ? Sample.content(kind) : await Loader.load(kind))
+        Entry(date: .now, kind: kind, look: c.look.look(for: kind), content: context.isPreview ? Sample.content(kind) : await Loader.load(kind))
     }
 
     func timeline(for c: LookIntent, in context: Context) async -> Timeline<Entry> {
         #if DEBUG
         Logger().notice("DWLOOK \(kind.rawValue, privacy: .public) got \(c.look.rawValue, privacy: .public)")
         #endif
-        let content = await Loader.load(kind), look = c.look.look, now = Date.now
+        let content = await Loader.load(kind), look = c.look.look(for: kind), now = Date.now
         func entry(_ d: Date, _ x: CardContent) -> Entry { Entry(date: d, kind: kind, look: look, content: x) }
         switch content {
         case .calendar(let s) where s.access == .yes:

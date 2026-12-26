@@ -118,6 +118,13 @@ let shots = URL(fileURLWithPath: "/tmp/deskshots")
 }
 
 final class LogicTests: XCTestCase {
+    func testOwnLook() {
+        let old = (Store.look, Store.ownLooks); defer { (Store.look, Store.ownLooks) = old }
+        Store.look = .neon; Store.ownLooks = ["stocks": "blueprint"]
+        XCTAssertEqual(LookChoice.app.look(for: .stocks), .blueprint)
+        XCTAssertEqual(LookChoice.app.look(for: .weather), .neon)
+        XCTAssertEqual(LookChoice.phosphor.look(for: .stocks), .phosphor)
+    }
     func testLiveWeatherAndStocks() async throws {
         let w = try await WeatherService.fetch(Place(name: "Chicago", lat: 41.88, lon: -87.63), fahrenheit: true)
         XCTAssertGreaterThanOrEqual(w.daysAhead(from: .now).count, 7); XCTAssertEqual(w.next(8, from: .now).count, 8); XCTAssertNotNil(w.aqi)

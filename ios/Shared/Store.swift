@@ -19,6 +19,12 @@ enum Store {
         get { Look(rawValue: d.string(forKey: "look") ?? "") ?? .neon }
         set { d.set(newValue.rawValue, forKey: "look") }
     }
+    /// A look chosen in the app for one kind of widget. Kinds that are missing follow the main look.
+    static var ownLooks: [String: String] {
+        get { d.dictionary(forKey: "ownLooks") as? [String: String] ?? [:] }
+        set { d.set(newValue, forKey: "ownLooks") }
+    }
+    static func look(for k: Kind) -> Look { ownLooks[k.rawValue].flatMap(Look.init) ?? look }
     static var tickers: [String] {
         get { d.stringArray(forKey: "tickers") ?? ["^GSPC", "^IXIC", "^DJI", "AAPL", "MSFT", "AMZN"] }
         set { d.set(newValue, forKey: "tickers") }
@@ -68,9 +74,14 @@ struct Problem: LocalizedError {
 
 enum Net {
     static func data(_ url: URL) async throws -> Data {
-        var r = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
+        var r = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
         r.setValue("Mozilla/5.0", forHTTPHeaderField: "User-Agent")
-        let (d, resp) = try await URLSession.shared.data(for: r)
+        // One dropped request should not mark a widget as offline, so try twice.
+        let (d, resp): (Data, URLResponse)
+        do { (d, resp) = try await URLSession.shared.data(for: r) } catch {
+            try await Task.sleep(for: .seconds(1))
+            (d, resp) = try await URLSession.shared.data(for: r)
+        }
         guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw Problem("The service did not answer") }
         return d
     }
