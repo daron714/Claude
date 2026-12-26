@@ -1,0 +1,20 @@
+name: Desk Widgets iOS
+on:
+  push:
+    branches: [claude/sweet-einstein-xbp0n5]
+    paths: ['ios/**', '.github/workflows/ios.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe
+        run: |
+          mkdir -p out
+          { sw_vers; ls /Applications | grep -i xcode; xcodebuild -version; xcrun simctl list runtimes; xcrun simctl list devices available | grep iPhone
+          for u in "https://api.open-meteo.com/v1/forecast?latitude=40&longitude=-74&current=temperature_2m" "https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC?range=1d&interval=5m" "https://speed.cloudflare.com/__down?bytes=1000"; do echo "$u"; curl -s -m 20 -A "Mozilla/5.0" -w "\n%{http_code}\n" "$u" | cut -c1-1500; done; } 2>&1 | tee out/probe.txt
+      - uses: actions/upload-artifact@v4
+        with: {name: out, path: out}
