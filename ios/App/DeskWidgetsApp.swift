@@ -9,6 +9,7 @@ struct DeskWidgetsApp: App {
     var body: some Scene {
         WindowGroup {
             HomeView().environment(model)
+                .onAppear { model.screenIsUp() }
                 .onOpenURL { model.open($0) }
                 .onReceive(NotificationCenter.default.publisher(for: .calendarMoved)) { _ in Task { await model.refresh(.calendar) } }
                 .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in Task { await model.refresh(.calendar) } }
@@ -27,6 +28,12 @@ enum Route: Hashable { case kind(Kind), event(Ev), help }
     var look = Store.look { didSet { Store.look = look; WidgetCenter.shared.reloadAllTimelines() } }
     var content: [Kind: CardContent] = [:]
     var path: [Route] = []
+    /// A tapped widget can arrive before the first screen is up; keep it until then.
+    private var waiting: [Route]?, ready = false
+    func screenIsUp() {
+        guard !ready else { return }
+        Task { try? await Task.sleep(for: .milliseconds(150)); ready = true; if let w = waiting { waiting = nil; path = w } }
+    }
 
     func refreshAll() async {
         await withTaskGroup(of: Void.self) { g in for k in Kind.allCases { g.addTask { await self.refresh(k) } } }
@@ -38,9 +45,10 @@ enum Route: Hashable { case kind(Kind), event(Ev), help }
     }
     func open(_ u: URL) {
         guard u.scheme == "deskwidgets", let k = Kind(rawValue: u.host() ?? "") else { return }
-        path = [.kind(k)]
+        var to: [Route] = [.kind(k)]
         let q = URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems
         if let id = q?.first(where: { $0.name == "event" })?.value, let s = q?.first(where: { $0.name == "start" })?.value.flatMap(Double.init),
-           let e = CalendarService.find(id: id, start: Date(timeIntervalSince1970: s)) { path.append(.event(e)) }
+           let e = CalendarService.find(id: id, start: Date(timeIntervalSince1970: s)) { to.append(.event(e)) }
+        if ready { path = to } else { waiting = to }
     }
 }

@@ -13,6 +13,7 @@ import XCTest
         app.buttons["look-daylight"].tap(); sleep(1); shot("app-daylight")
         for k in ["performance", "battery", "weather", "stocks", "calendar"] {
             app.open(URL(string: "deskwidgets://\(k)")!); sleep(3); shot("app-\(k)")
+            XCTAssert(app.navigationBars[k.capitalized].waitForExistence(timeout: 8), "link did not open \(k)")
             app.swipeUp(); sleep(1); shot("app-\(k)-2")
         }
         app.open(URL(string: "deskwidgets://weather")!); sleep(1); app.swipeUp()
@@ -31,29 +32,41 @@ import XCTest
         sleep(10)
         for i in 0..<4 { shot("home-\(i)"); home.swipeLeft(); sleep(2) }
     }
+    /// Taps real widgets, with the app closed and with it open, and checks which screen opens.
+    func test3TapsOpenTheRightScreen() {
+        findCalendar(); app.terminate(); sleep(2)
+        for (text, title) in [("May be delayed", "Stocks"), ("Feels", "Weather"), ("Lunch", "Event")] {
+            findCalendar()
+            let t = home.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", text)).allElementsBoundByIndex.first { $0.isHittable }
+            guard let t else { shot("fail-tap-\(title)"); XCTFail("\(text) not on screen"); continue }
+            t.tap()
+            XCTAssert(app.navigationBars[title].waitForExistence(timeout: 20), "\(title) did not open"); sleep(2); shot("tap-\(title)")
+        }
+    }
     /// Taps the calendar widget's own buttons, then gives one widget its own look.
-    func test3ButtonsAndOwnLook() {
+    func test4ButtonsAndOwnLook() {
         findCalendar()
         let week = home.buttons["Week"].firstMatch
         guard week.waitForExistence(timeout: 5) else { shot("fail-week"); return XCTFail("calendar buttons not found") }
-        week.tap(); sleep(4); shot("cal-week")
-        home.buttons["Forward"].firstMatch.tap(); sleep(4); shot("cal-week-next")
-        home.buttons["Month"].firstMatch.tap(); sleep(4); shot("cal-month")
-        home.buttons["Day"].firstMatch.tap(); sleep(3); home.buttons["Today"].firstMatch.tap(); sleep(4); shot("cal-today")
+        week.tap(); sleep(9); shot("cal-week")
+        home.buttons["Forward"].firstMatch.tap(); sleep(9); shot("cal-week-next")
+        home.buttons["Month"].firstMatch.tap(); sleep(9); shot("cal-month")
+        home.buttons["Day"].firstMatch.tap(); sleep(9); home.buttons["Today"].firstMatch.tap(); sleep(9); shot("cal-today")
         week.press(forDuration: 1.6); sleep(2); shot("cal-menu")
         let edit = home.buttons["Edit Widget"].firstMatch
         guard edit.waitForExistence(timeout: 5) else { return XCTFail("no Edit Widget") }
-        edit.tap(); sleep(3); shot("edit-1")
+        edit.tap()
+        _ = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Same as the app'")).firstMatch.waitForExistence(timeout: 60); shot("edit-1")
         let row = home.buttons.matching(NSPredicate(format: "label CONTAINS 'Same as the app'")).firstMatch
         let cell = home.staticTexts["Same as the app"].firstMatch
         if row.exists { row.tap() } else if cell.exists { cell.tap() } else { try? home.debugDescription.write(toFile: "/tmp/deskshots/tree-edit.txt", atomically: true, encoding: .utf8); return XCTFail("no look setting") }
         sleep(2); shot("edit-2")
         let look = home.buttons.matching(NSPredicate(format: "label CONTAINS 'Phosphor'")).firstMatch
         if look.waitForExistence(timeout: 5) { look.tap() } else { home.staticTexts["Phosphor"].firstMatch.tap() }
-        sleep(2); XCUIDevice.shared.press(.home); sleep(5); shot("own-look")
+        sleep(2); XCUIDevice.shared.press(.home); sleep(4); findCalendar(); sleep(8); shot("own-look")
     }
     /// Switches the Home Screen to Clear, then to Tinted.
-    func test4ClearAndTinted() {
+    func test5ClearAndTinted() {
         findCalendar()
         for style in ["Clear", "Tinted"] {
             home.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.80)).press(forDuration: 2.2); sleep(1)
@@ -64,8 +77,8 @@ import XCTest
             let b = home.buttons.matching(NSPredicate(format: "label CONTAINS %@", style)).firstMatch
             if b.waitForExistence(timeout: 5) { b.tap() } else { shot("fail-\(style)"); try? home.debugDescription.write(toFile: "/tmp/deskshots/tree-style.txt", atomically: true, encoding: .utf8) }
             sleep(2)
-            home.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.2)).tap(); sleep(1); XCUIDevice.shared.press(.home); sleep(4); shot("style-\(style)")
-            home.swipeRight(); sleep(3); shot("style-\(style)-2"); home.swipeLeft(); sleep(1)
+            home.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.2)).tap(); sleep(1)
+            findCalendar(); sleep(4); shot("style-\(style)"); home.swipeLeft(); sleep(4); shot("style-\(style)-2"); findCalendar()
         }
     }
 
@@ -83,7 +96,7 @@ import XCTest
         let addW = home.buttons["Add Widget"].firstMatch
         guard addW.waitForExistence(timeout: 5) else { shot("fail-add-\(i)"); return XCTFail("no Add Widget button") }
         addW.tap(); sleep(2)
-        let search = home.searchFields.firstMatch
+        let search = home.searchFields.matching(NSPredicate(format: "identifier != %@", "dewey-search-field")).firstMatch
         guard search.waitForExistence(timeout: 10) else { shot("fail-search-\(i)"); return XCTFail("no gallery search") }
         search.tap(); search.typeText("Desk Widgets"); sleep(3)
         let row = home.cells.matching(NSPredicate(format: "label CONTAINS 'Desk Widgets'")).firstMatch

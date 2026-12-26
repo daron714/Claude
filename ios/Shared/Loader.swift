@@ -22,7 +22,7 @@ enum Loader {
                 } catch {
                     // Only fall back to a saved forecast for the same place and units.
                     if let w = Store.weather, w.place == place.name, w.fahrenheit == Store.units.isF { return .weather(w, "Offline") }
-                    return .weather(nil, "Weather not available")
+                    return .weather(nil, "Weather unavailable")
                 }
             } catch { return .weather(nil, error.localizedDescription) }
         case .stocks:

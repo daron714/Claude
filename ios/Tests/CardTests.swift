@@ -72,7 +72,7 @@ let shots = URL(fileURLWithPath: "/tmp/deskshots")
             ("refused", .calendar, .calendar(CalendarSnapshot(access: .no, now: n))), ("notasked", .calendar, .calendar(CalendarSnapshot(access: .notAsked, now: n))),
             ("bat20", .battery, .battery(Sample.battery(0.2, n), [])), ("bat10", .battery, .battery(Sample.battery(0.1, n, low: true), Sample.log(n))),
             ("bat100", .battery, .battery(Sample.battery(1, n, .charging, low: true), Sample.log(n))), ("batnone", .battery, .battery(nil, [])),
-            ("offline", .weather, .weather(Sample.weather(n), "Offline")), ("cold", .weather, .weather(cold, nil)), ("denied", .weather, .weather(nil, "Location is off")), ("nonet", .weather, .weather(nil, "Weather not available")),
+            ("offline", .weather, .weather(Sample.weather(n), "Offline")), ("cold", .weather, .weather(cold, nil)), ("denied", .weather, .weather(nil, "Location is off")), ("nonet", .weather, .weather(nil, "Weather unavailable")),
             ("offline", .stocks, .stocks(Sample.quotes(n), "Prices not available")), ("extreme", .stocks, .stocks(big, nil)), ("none", .stocks, .stocks([], nil)), ("nonet", .stocks, .stocks([], "Prices not available")),
             ("full", .performance, .performance(full, SpeedResult(date: n, down: 1240, up: 988, delay: 240))), ("nospeed", .performance, .performance(Sample.perf(n), nil)), ("none", .performance, .performance(nil, nil)),
         ]

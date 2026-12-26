@@ -450,7 +450,9 @@ struct HourStrip: View {
                                     .foregroundStyle(i == 0 ? t.accent : t.look == .daylight ? t.ink : t.accent)
                                     .frame(width: d, height: d).position(pts[i])
                             }
-                            Lbl("\(Int(h.temp.rounded()))°", 12, strong: true).frame(width: cw).position(x: pts[i].x, y: pts[i].y - 11 * t.k)
+                            // Lift the number clear of a steep line beside it.
+                            let steep = [i - 1, i + 1].filter { pts.indices.contains($0) }.map { pts[i].y - pts[$0].y }.max() ?? 0
+                            Lbl("\(Int(h.temp.rounded()))°", 12, strong: true).frame(width: cw).position(x: pts[i].x, y: pts[i].y - 11 * t.k - min(9, max(0, steep / cw * 10)))
                         }
                     }
                 }

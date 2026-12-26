@@ -46,7 +46,7 @@ struct WidgetCard: View {
         case .battery(let r?, let log): BatteryFace(size: size, r: r, log: log)
         case .battery: Notice(icon: "battery.50percent", title: "No reading yet", hint: "Open the app once")
         case .weather(let w?, let problem): WeatherFace(size: size, w: w, problem: problem, now: now)
-        case .weather(nil, let problem): Notice(icon: "location.slash", title: problem ?? "No weather yet", hint: problem == "Weather not available" ? "It will try again soon" : "Tap to set it up")
+        case .weather(nil, let problem): Notice(icon: "location.slash", title: problem ?? "No weather yet", hint: problem == "Weather unavailable" ? "It will try again soon" : "Tap to set it up")
         case .stocks(let q, let problem):
             if q.isEmpty { Notice(icon: "chart.line.uptrend.xyaxis", title: problem ?? "No stocks", hint: problem == nil ? "Add some in the app" : "It will try again soon") }
             else { StocksFace(size: size, quotes: q, problem: problem) }
@@ -279,7 +279,7 @@ struct WeatherFace: View {
         Image(systemName: about.symbol).font(.system(size: s * t.k, weight: t.look == .colorBlock ? .heavy : .light)).foregroundStyle(t.mark).accessibilityHidden(true)
     }
     private func header(_ s: CGFloat) -> some View {
-        HStack(alignment: .center, spacing: 10) {
+        HStack(alignment: .center, spacing: 8) {
             Num(deg(w.temp), s).widgetAccentable().layoutPriority(2)
             VStack(alignment: .leading, spacing: 1) {
                 Lbl(about.text, 15, strong: true)
@@ -290,7 +290,7 @@ struct WeatherFace: View {
                 Lbl(w.place, 11, dim: true, mayCut: true)
                 Lbl(problem == nil ? stamp(w.date, "") : "Offline", 11, dim: true, color: problem == nil ? nil : t.warn)
                 if problem != nil { Lbl(stamp(w.date, ""), 11, dim: true) }
-            }.frame(maxWidth: 80 * t.k, alignment: .trailing)
+            }.frame(minWidth: 44 * t.k, maxWidth: 80 * t.k, alignment: .trailing)
         }
     }
     private var days: some View {
