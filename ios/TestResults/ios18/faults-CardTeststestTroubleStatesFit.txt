@@ -1,0 +1,9 @@
+blueprint weather large cold 321 '9:41 AM': needs 28 pt, has 8
+blueprint weather medium cold 321 '9:41 AM': needs 29 pt, has 17
+colorBlock weather large cold 321 '9:41 AM': needs 31 pt, has 20
+colorBlock weather medium cold 321 '9:41 AM': needs 31 pt, has 24
+neon weather large cold 321 '9:41 AM': needs 32 pt, has 14
+neon weather medium cold 321 '9:41 AM': needs 33 pt, has 24
+phosphor weather large cold 321 '9:41 AM': needs 31 pt, has 9
+phosphor weather medium cold 321 '9:41 AM': needs 31 pt, has 14
+phosphor weather small nonet 148 'Weather not available': needs 121 pt, has 117
