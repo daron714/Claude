@@ -54,12 +54,16 @@ let shots = URL(fileURLWithPath: "/tmp/deskshots")
     func testTroubleStatesFit() throws {
         let n = now
         var long = Sample.calendar(n)
-        long.events = (0..<11).map { Ev(id: "\($0)", title: "Quarterly cross-functional strategy alignment workshop with external partners and the entire leadership team, part \($0 + 1)", start: n.addingTimeInterval(Double(3600 * $0 / 4 + 7000)), end: n.addingTimeInterval(Double(3600 * $0 / 4 + 9000)), allDay: $0 == 0, place: "Room with an extremely long name on the 14th floor of the north building") }
+        long.events = (0..<11).map { (i: Int) -> Ev in
+            let start: Date = n.addingTimeInterval(7000 + 900 * Double(i))
+            let title = "Quarterly cross-functional strategy alignment workshop with external partners and the entire leadership team, part \(i + 1)"
+            return Ev(id: "\(i)", title: title, start: start, end: start.addingTimeInterval(2000), allDay: i == 0, place: "Room with an extremely long name on the 14th floor of the north building")
+        }
         long.next = long.events[1]
         var far = CalendarSnapshot(now: n); far.next = Ev(id: "x", title: "Flight", start: n.addingTimeInterval(86400 * 12), end: n.addingTimeInterval(86400 * 12 + 3600), allDay: false)
         var hours = Sample.calendar(n); hours.next?.start = n.addingTimeInterval(83000)
         var cold = Sample.weather(n, place: "San Fernando del Valle de Catamarca"); cold.temp = -18; cold.feels = -27; cold.code = 66; cold.aqi = 312
-        cold.hours = cold.hours.map { var h = $0; h.temp = -h.temp; return h }; cold.days = cold.days.map { var d = $0; d.hi = -d.lo + 0; d.lo = -40; d.rain = 100; return d }
+        cold.hours = cold.hours.map { var h = $0; h.temp = -h.temp; return h }; cold.days = cold.days.map { var d = $0; d.hi = -d.lo; d.lo = -40; d.rain = 100; return d }
         var full = Sample.perf(n); full.free = 1_400_000_000; full.total = 1_024_000_000_000; full.cpu = 1; full.memUsed = 8e9; full.heat = "Very hot"
         var big = Sample.quotes(n); big[0].price = 748_321; big[0].previous = 300_000; big[1].symbol = "BRK-B.LONGNAME"; big[2].day = []; big += [Quote(symbol: "PENNY", name: "Penny", price: 0.02, previous: 0.2, day: [1, 1, 1], date: n), Quote(symbol: "X7", name: "Seven", price: 7, previous: 7, day: [1], date: n), Quote(symbol: "X8", name: "Eight", price: 8, previous: 8, day: [], date: n)]
         let states: [(String, Kind, CardContent)] = [
@@ -86,7 +90,10 @@ let shots = URL(fileURLWithPath: "/tmp/deskshots")
                 }
                 try save(sheet, "\(l.rawValue)-trouble-\(part)")
             }
-            let large = HStack(spacing: 10) { ForEach(Array(states.enumerated()), id: \.offset) { i, x in if [0, 1, 2, 4, 5, 9, 10, 12, 13, 17, 20].contains(i) { self.card(l, x.1, .large, x.2, Self.phones[0].1[.large]!) } } }
+            let picked = [0, 1, 2, 4, 5, 9, 10, 12, 13, 17, 20].map { states[$0] }
+            let large = HStack(spacing: 10) {
+                ForEach(Array(picked.enumerated()), id: \.offset) { _, x in self.card(l, x.1, .large, x.2, Self.phones[0].1[.large]!) }
+            }
             try save(large, "\(l.rawValue)-trouble-large")
         }
         report()
