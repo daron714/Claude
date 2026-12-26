@@ -29,7 +29,8 @@ enum Route: Hashable { case kind(Kind), event(Ev), help }
     var content: [Kind: CardContent] = [:]
     var path: [Route] = []
     /// A tapped widget can arrive before the first screen is up; keep it until then.
-    private var waiting: [Route]?, ready = false
+    @ObservationIgnored private var waiting: [Route]?
+    @ObservationIgnored private var ready = false
     func screenIsUp() {
         guard !ready else { return }
         Task { try? await Task.sleep(for: .milliseconds(150)); ready = true; if let w = waiting { waiting = nil; path = w } }
