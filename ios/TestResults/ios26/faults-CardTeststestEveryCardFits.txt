@@ -1,0 +1,680 @@
+"14 mph" is cut: needs 28 pt, has 0
+"14 mph" is cut: needs 29 pt, has 0
+"14 mph" is cut: needs 31 pt, has 0
+"14 mph" is cut: needs 33 pt, has 0
+"14 mph" is cut: needs 34 pt, has 0
+"14 mph" is cut: needs 35 pt, has 0
+"14 mph" is cut: needs 36 pt, has 0
+"14 mph" is cut: needs 37 pt, has 0
+"14 mph" is cut: needs 38 pt, has 0
+"14 mph" is cut: needs 39 pt, has 0
+"14 mph" is cut: needs 41 pt, has 0
+"18" is cut: needs 14 pt, has 0
+"18" is cut: needs 15 pt, has 0
+"18" is cut: needs 16 pt, has 0
+"18" is cut: needs 17 pt, has 0
+"18" is cut: needs 18 pt, has 0
+"18" is cut: needs 19 pt, has 0
+"18" is cut: needs 20 pt, has 0
+"18" is cut: needs 21 pt, has 0
+"2" is cut: needs 4 pt, has 0
+"2" is cut: needs 5 pt, has 0
+"2" is cut: needs 6 pt, has 0
+"2" is cut: needs 7 pt, has 0
+"23,480" is cut: needs 25 pt, has 0
+"23,480" is cut: needs 27 pt, has 0
+"23,480" is cut: needs 28 pt, has 0
+"23,480" is cut: needs 29 pt, has 0
+"23,480" is cut: needs 30 pt, has 0
+"23,480" is cut: needs 31 pt, has 0
+"23,480" is cut: needs 32 pt, has 0
+"23,480" is cut: needs 33 pt, has 0
+"23,480" is cut: needs 34 pt, has 0
+"23,480" is cut: needs 35 pt, has 0
+"231.77" is cut: needs 25 pt, has 0
+"231.77" is cut: needs 27 pt, has 0
+"231.77" is cut: needs 28 pt, has 0
+"231.77" is cut: needs 29 pt, has 0
+"231.77" is cut: needs 30 pt, has 0
+"231.77" is cut: needs 31 pt, has 0
+"231.77" is cut: needs 32 pt, has 0
+"231.77" is cut: needs 33 pt, has 0
+"231.77" is cut: needs 34 pt, has 0
+"231.77" is cut: needs 35 pt, has 0
+"24" is cut: needs 14 pt, has 0
+"24" is cut: needs 15 pt, has 0
+"24" is cut: needs 16 pt, has 0
+"24" is cut: needs 17 pt, has 0
+"24" is cut: needs 18 pt, has 0
+"24" is cut: needs 19 pt, has 0
+"24" is cut: needs 20 pt, has 0
+"24" is cut: needs 21 pt, has 0
+"271.40" is cut: needs 25 pt, has 0
+"271.40" is cut: needs 27 pt, has 0
+"271.40" is cut: needs 28 pt, has 0
+"271.40" is cut: needs 29 pt, has 0
+"271.40" is cut: needs 30 pt, has 0
+"271.40" is cut: needs 31 pt, has 0
+"271.40" is cut: needs 32 pt, has 0
+"271.40" is cut: needs 33 pt, has 0
+"271.40" is cut: needs 34 pt, has 0
+"271.40" is cut: needs 35 pt, has 0
+"312" is cut: needs 21 pt, has 0
+"312" is cut: needs 22 pt, has 0
+"312" is cut: needs 23 pt, has 0
+"312" is cut: needs 24 pt, has 0
+"312" is cut: needs 25 pt, has 0
+"312" is cut: needs 26 pt, has 0
+"312" is cut: needs 27 pt, has 0
+"312" is cut: needs 28 pt, has 0
+"312" is cut: needs 29 pt, has 0
+"312" is cut: needs 30 pt, has 0
+"312" is cut: needs 31 pt, has 0
+"312" is cut: needs 33 pt, has 0
+"34" is cut: needs 30 pt, has 0
+"34" is cut: needs 31 pt, has 0
+"34" is cut: needs 32 pt, has 0
+"34" is cut: needs 33 pt, has 0
+"34" is cut: needs 34 pt, has 0
+"34" is cut: needs 35 pt, has 0
+"34" is cut: needs 36 pt, has 0
+"34" is cut: needs 37 pt, has 0
+"34" is cut: needs 38 pt, has 0
+"34" is cut: needs 40 pt, has 0
+"34" is cut: needs 42 pt, has 0
+"34" is cut: needs 43 pt, has 0
+"34" is cut: needs 45 pt, has 0
+"36" is cut: needs 10 pt, has 0
+"36" is cut: needs 11 pt, has 0
+"36" is cut: needs 9 pt, has 0
+"38" is cut: needs 10 pt, has 0
+"38" is cut: needs 11 pt, has 0
+"38" is cut: needs 9 pt, has 0
+"38°" is cut: needs 39 pt, has 0
+"38°" is cut: needs 40 pt, has 0
+"38°" is cut: needs 42 pt, has 0
+"38°" is cut: needs 43 pt, has 0
+"38°" is cut: needs 45 pt, has 0
+"38°" is cut: needs 46 pt, has 0
+"38°" is cut: needs 48 pt, has 0
+"38°" is cut: needs 49 pt, has 0
+"38°" is cut: needs 52 pt, has 0
+"38°" is cut: needs 56 pt, has 0
+"40" is cut: needs 10 pt, has 0
+"40" is cut: needs 11 pt, has 0
+"40" is cut: needs 9 pt, has 0
+"41" is cut: needs 10 pt, has 0
+"41" is cut: needs 11 pt, has 0
+"41" is cut: needs 12 pt, has 0
+"41" is cut: needs 13 pt, has 0
+"41" is cut: needs 9 pt, has 0
+"42" is cut: needs 10 pt, has 0
+"42" is cut: needs 11 pt, has 0
+"42" is cut: needs 9 pt, has 0
+"43" is cut: needs 10 pt, has 0
+"43" is cut: needs 11 pt, has 0
+"43" is cut: needs 9 pt, has 0
+"48,305" is cut: needs 25 pt, has 0
+"48,305" is cut: needs 27 pt, has 0
+"48,305" is cut: needs 28 pt, has 0
+"48,305" is cut: needs 29 pt, has 0
+"48,305" is cut: needs 30 pt, has 0
+"48,305" is cut: needs 31 pt, has 0
+"48,305" is cut: needs 32 pt, has 0
+"48,305" is cut: needs 33 pt, has 0
+"48,305" is cut: needs 34 pt, has 0
+"48,305" is cut: needs 35 pt, has 0
+"488.05" is cut: needs 25 pt, has 0
+"488.05" is cut: needs 27 pt, has 0
+"488.05" is cut: needs 28 pt, has 0
+"488.05" is cut: needs 29 pt, has 0
+"488.05" is cut: needs 30 pt, has 0
+"488.05" is cut: needs 31 pt, has 0
+"488.05" is cut: needs 32 pt, has 0
+"488.05" is cut: needs 33 pt, has 0
+"488.05" is cut: needs 34 pt, has 0
+"488.05" is cut: needs 35 pt, has 0
+"4:24 PM" is cut: needs 30 pt, has 0
+"4:24 PM" is cut: needs 33 pt, has 0
+"4:24 PM" is cut: needs 34 pt, has 0
+"4:24 PM" is cut: needs 35 pt, has 0
+"4:24 PM" is cut: needs 36 pt, has 0
+"4:24 PM" is cut: needs 37 pt, has 0
+"4:24 PM" is cut: needs 38 pt, has 0
+"4:24 PM" is cut: needs 40 pt, has 0
+"4:24 PM" is cut: needs 41 pt, has 0
+"4:24 PM" is cut: needs 43 pt, has 0
+"4:24 PM" is cut: needs 44 pt, has 0
+"4:24 PM" is cut: needs 46 pt, has 0
+"6,912" is cut: needs 21 pt, has 0
+"6,912" is cut: needs 22 pt, has 0
+"6,912" is cut: needs 23 pt, has 0
+"6,912" is cut: needs 24 pt, has 0
+"6,912" is cut: needs 25 pt, has 0
+"6,912" is cut: needs 26 pt, has 0
+"6,912" is cut: needs 27 pt, has 0
+"6,912" is cut: needs 28 pt, has 0
+"6,912" is cut: needs 29 pt, has 0
+"62%" is cut: needs 14 pt, has 0
+"62%" is cut: needs 15 pt, has 0
+"62%" is cut: needs 16 pt, has 0
+"62%" is cut: needs 17 pt, has 0
+"62%" is cut: needs 18 pt, has 0
+"62%" is cut: needs 19 pt, has 0
+"62%" is cut: needs 20 pt, has 0
+"62%" is cut: needs 21 pt, has 0
+"62%" is cut: needs 22 pt, has 0
+"62%" is cut: needs 23 pt, has 0
+"62%" is cut: needs 24 pt, has 0
+"62%" is cut: needs 26 pt, has 0
+"68" is cut: needs 30 pt, has 0
+"68" is cut: needs 32 pt, has 0
+"68" is cut: needs 33 pt, has 0
+"68" is cut: needs 34 pt, has 0
+"68" is cut: needs 35 pt, has 0
+"68" is cut: needs 36 pt, has 0
+"68" is cut: needs 37 pt, has 0
+"68" is cut: needs 38 pt, has 0
+"68" is cut: needs 39 pt, has 0
+"68" is cut: needs 40 pt, has 0
+"68" is cut: needs 41 pt, has 0
+"68" is cut: needs 42 pt, has 0
+"68" is cut: needs 43 pt, has 0
+"68" is cut: needs 45 pt, has 0
+"68" is cut: needs 46 pt, has 0
+"68" is cut: needs 50 pt, has 0
+"7:18 AM" is cut: needs 29 pt, has 0
+"7:18 AM" is cut: needs 31 pt, has 0
+"7:18 AM" is cut: needs 33 pt, has 0
+"7:18 AM" is cut: needs 34 pt, has 0
+"7:18 AM" is cut: needs 36 pt, has 0
+"7:18 AM" is cut: needs 37 pt, has 0
+"7:18 AM" is cut: needs 38 pt, has 0
+"7:18 AM" is cut: needs 40 pt, has 0
+"7:18 AM" is cut: needs 41 pt, has 0
+"7:18 AM" is cut: needs 43 pt, has 0
+"7:18 AM" is cut: needs 44 pt, has 0
+"84" is cut: needs 25 pt, has 0
+"84" is cut: needs 27 pt, has 0
+"84" is cut: needs 28 pt, has 0
+"84" is cut: needs 29 pt, has 0
+"84" is cut: needs 30 pt, has 0
+"84" is cut: needs 31 pt, has 0
+"84" is cut: needs 32 pt, has 0
+"84" is cut: needs 33 pt, has 0
+"84" is cut: needs 34 pt, has 0
+"84" is cut: needs 35 pt, has 0
+"84" is cut: needs 36 pt, has 0
+"84" is cut: needs 37 pt, has 0
+"84" is cut: needs 38 pt, has 0
+"84" is cut: needs 39 pt, has 0
+"84" is cut: needs 40 pt, has 0
+"84" is cut: needs 41 pt, has 0
+"84" is cut: needs 43 pt, has 0
+"84" is cut: needs 45 pt, has 0
+"84" is cut: needs 47 pt, has 0
+"84" is cut: needs 48 pt, has 0
+"9:41 AM" is cut: needs 25 pt, has 0
+"9:41 AM" is cut: needs 27 pt, has 0
+"9:41 AM" is cut: needs 28 pt, has 0
+"9:41 AM" is cut: needs 29 pt, has 0
+"9:41 AM" is cut: needs 31 pt, has 0
+"9:41 AM" is cut: needs 32 pt, has 0
+"9:41 AM" is cut: needs 33 pt, has 0
+"9:41 AM" is cut: needs 34 pt, has 0
+"9:41 AM" is cut: needs 35 pt, has 0
+"9:41 AM" is cut: needs 36 pt, has 0
+"9:41 AM" is cut: needs 37 pt, has 0
+"Air quality" is cut: needs 33 pt, has 0
+"Air quality" is cut: needs 35 pt, has 0
+"Air quality" is cut: needs 36 pt, has 0
+"Air quality" is cut: needs 38 pt, has 0
+"Air quality" is cut: needs 39 pt, has 0
+"Air quality" is cut: needs 40 pt, has 0
+"Air quality" is cut: needs 42 pt, has 0
+"Air quality" is cut: needs 43 pt, has 0
+"Air quality" is cut: needs 46 pt, has 0
+"Air quality" is cut: needs 47 pt, has 0
+"Air quality" is cut: needs 51 pt, has 0
+"Air quality" is cut: needs 55 pt, has 0
+"D" is cut: needs 4 pt, has 0
+"D" is cut: needs 5 pt, has 0
+"D" is cut: needs 6 pt, has 0
+"D" is cut: needs 7 pt, has 0
+"D" is cut: needs 8 pt, has 0
+"Day" is cut: needs 13 pt, has 0
+"Day" is cut: needs 14 pt, has 0
+"Day" is cut: needs 15 pt, has 0
+"Day" is cut: needs 16 pt, has 0
+"Day" is cut: needs 17 pt, has 0
+"Day" is cut: needs 18 pt, has 0
+"Day" is cut: needs 19 pt, has 0
+"Day" is cut: needs 21 pt, has 0
+"Delay" is cut: needs 19 pt, has 0
+"Delay" is cut: needs 21 pt, has 0
+"Delay" is cut: needs 22 pt, has 0
+"Delay" is cut: needs 23 pt, has 0
+"Delay" is cut: needs 24 pt, has 0
+"Delay" is cut: needs 25 pt, has 0
+"Delay" is cut: needs 26 pt, has 0
+"Delay" is cut: needs 27 pt, has 0
+"Delay" is cut: needs 28 pt, has 0
+"Down" is cut: needs 17 pt, has 0
+"Down" is cut: needs 18 pt, has 0
+"Down" is cut: needs 19 pt, has 0
+"Down" is cut: needs 20 pt, has 0
+"Down" is cut: needs 21 pt, has 0
+"Down" is cut: needs 22 pt, has 0
+"Down" is cut: needs 23 pt, has 0
+"Down" is cut: needs 24 pt, has 0
+"Down" is cut: needs 25 pt, has 0
+"Down" is cut: needs 27 pt, has 0
+"Down" is cut: needs 28 pt, has 0
+"Feels 31°  H 43°  L 29°" is cut: needs 103 pt, has 0
+"Feels 31°  H 43°  L 29°" is cut: needs 105 pt, has 0
+"Feels 31°  H 43°  L 29°" is cut: needs 106 pt, has 0
+"Feels 31°  H 43°  L 29°" is cut: needs 109 pt, has 0
+"Feels 31°  H 43°  L 29°" is cut: needs 112 pt, has 0
+"Feels 31°  H 43°  L 29°" is cut: needs 116 pt, has 0
+"Feels 31°  H 43°  L 29°" is cut: needs 121 pt, has 0
+"Feels 31°  H 43°  L 29°" is cut: needs 125 pt, has 0
+"Feels 31°  H 43°  L 29°" is cut: needs 76 pt, has 0
+"Feels 31°  H 43°  L 29°" is cut: needs 77 pt, has 0
+"Feels 31°  H 43°  L 29°" is cut: needs 81 pt, has 0
+"Feels 31°  H 43°  L 29°" is cut: needs 86 pt, has 0
+"Feels 31°  H 43°  L 29°" is cut: needs 87 pt, has 0
+"Feels 31°  H 43°  L 29°" is cut: needs 90 pt, has 0
+"Feels 31°  H 43°  L 29°" is cut: needs 91 pt, has 0
+"Feels 31°  H 43°  L 29°" is cut: needs 92 pt, has 0
+"Feels 31°  H 43°  L 29°" is cut: needs 97 pt, has 0
+"Feels 31°  H 43°  L 29°" is cut: needs 99 pt, has 0
+"Heat" is cut: needs 16 pt, has 0
+"Heat" is cut: needs 18 pt, has 0
+"Heat" is cut: needs 19 pt, has 0
+"Heat" is cut: needs 20 pt, has 0
+"Heat" is cut: needs 21 pt, has 0
+"Heat" is cut: needs 22 pt, has 0
+"Heat" is cut: needs 23 pt, has 0
+"Heat" is cut: needs 25 pt, has 0
+"Humidity" is cut: needs 29 pt, has 0
+"Humidity" is cut: needs 31 pt, has 0
+"Humidity" is cut: needs 32 pt, has 0
+"Humidity" is cut: needs 33 pt, has 0
+"Humidity" is cut: needs 34 pt, has 0
+"Humidity" is cut: needs 35 pt, has 0
+"Humidity" is cut: needs 36 pt, has 0
+"Humidity" is cut: needs 37 pt, has 0
+"Humidity" is cut: needs 39 pt, has 0
+"Humidity" is cut: needs 40 pt, has 0
+"Humidity" is cut: needs 41 pt, has 0
+"Low Power off" is cut: needs 54 pt, has 0
+"Low Power off" is cut: needs 55 pt, has 0
+"Low Power off" is cut: needs 57 pt, has 0
+"Low Power off" is cut: needs 58 pt, has 0
+"Low Power off" is cut: needs 59 pt, has 0
+"Low Power off" is cut: needs 60 pt, has 0
+"Low Power off" is cut: needs 61 pt, has 0
+"Low Power off" is cut: needs 62 pt, has 0
+"Low Power off" is cut: needs 63 pt, has 0
+"Low Power off" is cut: needs 64 pt, has 0
+"Low Power off" is cut: needs 66 pt, has 0
+"Low Power off" is cut: needs 67 pt, has 0
+"Low Power off" is cut: needs 68 pt, has 0
+"Low Power off" is cut: needs 69 pt, has 0
+"Low Power off" is cut: needs 70 pt, has 0
+"Low Power off" is cut: needs 71 pt, has 0
+"Low Power off" is cut: needs 72 pt, has 0
+"Low Power off" is cut: needs 74 pt, has 0
+"Low Power off" is cut: needs 75 pt, has 0
+"Low Power off" is cut: needs 77 pt, has 0
+"Low Power off" is cut: needs 80 pt, has 0
+"M" is cut: needs 4 pt, has 0
+"M" is cut: needs 5 pt, has 0
+"M" is cut: needs 6 pt, has 0
+"M" is cut: needs 7 pt, has 0
+"M" is cut: needs 8 pt, has 0
+"M" is cut: needs 9 pt, has 0
+"Mbps" is cut: needs 16 pt, has 0
+"Mbps" is cut: needs 18 pt, has 0
+"Mbps" is cut: needs 19 pt, has 0
+"Mbps" is cut: needs 20 pt, has 0
+"Mbps" is cut: needs 21 pt, has 0
+"Mbps" is cut: needs 22 pt, has 0
+"Mbps" is cut: needs 23 pt, has 0
+"Mbps" is cut: needs 24 pt, has 0
+"Mbps" is cut: needs 25 pt, has 0
+"Mbps" is cut: needs 27 pt, has 0
+"Memory" is cut: needs 25 pt, has 0
+"Memory" is cut: needs 27 pt, has 0
+"Memory" is cut: needs 29 pt, has 0
+"Memory" is cut: needs 30 pt, has 0
+"Memory" is cut: needs 32 pt, has 0
+"Memory" is cut: needs 34 pt, has 0
+"Memory" is cut: needs 36 pt, has 0
+"Memory" is cut: needs 39 pt, has 0
+"Memory, estimated" is cut: needs 69 pt, has 0
+"Memory, estimated" is cut: needs 70 pt, has 0
+"Memory, estimated" is cut: needs 75 pt, has 0
+"Memory, estimated" is cut: needs 76 pt, has 0
+"Memory, estimated" is cut: needs 79 pt, has 0
+"Memory, estimated" is cut: needs 80 pt, has 0
+"Memory, estimated" is cut: needs 82 pt, has 0
+"Memory, estimated" is cut: needs 86 pt, has 0
+"Memory, estimated" is cut: needs 91 pt, has 0
+"Month" is cut: needs 22 pt, has 0
+"Month" is cut: needs 23 pt, has 0
+"Month" is cut: needs 24 pt, has 0
+"Month" is cut: needs 25 pt, has 0
+"Month" is cut: needs 26 pt, has 0
+"Month" is cut: needs 27 pt, has 0
+"Month" is cut: needs 28 pt, has 0
+"Month" is cut: needs 29 pt, has 0
+"Month" is cut: needs 30 pt, has 0
+"Month" is cut: needs 31 pt, has 0
+"Month" is cut: needs 33 pt, has 0
+"Next in" is cut: needs 24 pt, has 0
+"Next in" is cut: needs 26 pt, has 0
+"Next in" is cut: needs 27 pt, has 0
+"Next in" is cut: needs 28 pt, has 0
+"Next in" is cut: needs 29 pt, has 0
+"Next in" is cut: needs 30 pt, has 0
+"Next in" is cut: needs 31 pt, has 0
+"Next in" is cut: needs 32 pt, has 0
+"Next in" is cut: needs 33 pt, has 0
+"Next in" is cut: needs 35 pt, has 0
+"Next in" is cut: needs 38 pt, has 0
+"Normal" is cut: needs 36 pt, has 0
+"Normal" is cut: needs 38 pt, has 0
+"Normal" is cut: needs 39 pt, has 0
+"Normal" is cut: needs 41 pt, has 0
+"Normal" is cut: needs 42 pt, has 0
+"Normal" is cut: needs 45 pt, has 0
+"Normal" is cut: needs 48 pt, has 0
+"Normal" is cut: needs 49 pt, has 0
+"Normal" is cut: needs 52 pt, has 0
+"Not charging" is cut: needs 62 pt, has 0
+"Not charging" is cut: needs 64 pt, has 0
+"Not charging" is cut: needs 66 pt, has 0
+"Not charging" is cut: needs 68 pt, has 0
+"Not charging" is cut: needs 70 pt, has 0
+"Not charging" is cut: needs 72 pt, has 0
+"Not charging" is cut: needs 73 pt, has 0
+"Not charging" is cut: needs 75 pt, has 0
+"Not charging" is cut: needs 76 pt, has 0
+"Not charging" is cut: needs 77 pt, has 0
+"Not charging" is cut: needs 78 pt, has 0
+"Not charging" is cut: needs 79 pt, has 0
+"Not charging" is cut: needs 81 pt, has 0
+"Not charging" is cut: needs 82 pt, has 0
+"Not charging" is cut: needs 83 pt, has 0
+"Not charging" is cut: needs 84 pt, has 0
+"Not charging" is cut: needs 87 pt, has 0
+"Not charging" is cut: needs 88 pt, has 0
+"Not charging" is cut: needs 90 pt, has 0
+"Not charging" is cut: needs 91 pt, has 0
+"Not charging" is cut: needs 93 pt, has 0
+"Not charging" is cut: needs 97 pt, has 0
+"Partly cloudy" is cut: needs 59 pt, has 0
+"Partly cloudy" is cut: needs 60 pt, has 0
+"Partly cloudy" is cut: needs 64 pt, has 0
+"Partly cloudy" is cut: needs 65 pt, has 0
+"Partly cloudy" is cut: needs 68 pt, has 0
+"Partly cloudy" is cut: needs 69 pt, has 0
+"Partly cloudy" is cut: needs 70 pt, has 0
+"Partly cloudy" is cut: needs 73 pt, has 0
+"Partly cloudy" is cut: needs 74 pt, has 0
+"Partly cloudy" is cut: needs 75 pt, has 0
+"Partly cloudy" is cut: needs 78 pt, has 0
+"Partly cloudy" is cut: needs 79 pt, has 0
+"Partly cloudy" is cut: needs 80 pt, has 0
+"Partly cloudy" is cut: needs 85 pt, has 0
+"Partly cloudy" is cut: needs 86 pt, has 0
+"Partly cloudy" is cut: needs 92 pt, has 0
+"Partly cloudy" is cut: needs 93 pt, has 0
+"Processor" is cut: needs 36 pt, has 0
+"Processor" is cut: needs 37 pt, has 0
+"Processor" is cut: needs 39 pt, has 0
+"Processor" is cut: needs 40 pt, has 0
+"Processor" is cut: needs 42 pt, has 0
+"Processor" is cut: needs 43 pt, has 0
+"Processor" is cut: needs 45 pt, has 0
+"Processor" is cut: needs 49 pt, has 0
+"Read 9:41 AM" is cut: needs 46 pt, has 0
+"Read 9:41 AM" is cut: needs 49 pt, has 0
+"Read 9:41 AM" is cut: needs 52 pt, has 0
+"Read 9:41 AM" is cut: needs 55 pt, has 0
+"Read 9:41 AM" is cut: needs 56 pt, has 0
+"Read 9:41 AM" is cut: needs 57 pt, has 0
+"Read 9:41 AM" is cut: needs 58 pt, has 0
+"Read 9:41 AM" is cut: needs 59 pt, has 0
+"Read 9:41 AM" is cut: needs 60 pt, has 0
+"Read 9:41 AM" is cut: needs 61 pt, has 0
+"Read 9:41 AM" is cut: needs 62 pt, has 0
+"Read 9:41 AM" is cut: needs 63 pt, has 0
+"Read 9:41 AM" is cut: needs 65 pt, has 0
+"Read 9:41 AM" is cut: needs 67 pt, has 0
+"Saved readings, last 24 hours" is cut: needs 140 pt, has 139
+"Saved readings, last 24 hours" is cut: needs 153 pt, has 152
+"Storage free" is cut: needs 45 pt, has 0
+"Storage free" is cut: needs 48 pt, has 0
+"Storage free" is cut: needs 49 pt, has 0
+"Storage free" is cut: needs 51 pt, has 0
+"Storage free" is cut: needs 52 pt, has 0
+"Storage free" is cut: needs 54 pt, has 0
+"Storage free" is cut: needs 55 pt, has 0
+"Storage free" is cut: needs 56 pt, has 0
+"Storage free" is cut: needs 57 pt, has 0
+"Storage free" is cut: needs 58 pt, has 0
+"Storage free" is cut: needs 59 pt, has 0
+"Storage free" is cut: needs 60 pt, has 0
+"Storage free" is cut: needs 63 pt, has 0
+"Storage free" is cut: needs 64 pt, has 0
+"Storage free" is cut: needs 68 pt, has 0
+"Sunrise" is cut: needs 24 pt, has 0
+"Sunrise" is cut: needs 26 pt, has 0
+"Sunrise" is cut: needs 27 pt, has 0
+"Sunrise" is cut: needs 28 pt, has 0
+"Sunrise" is cut: needs 29 pt, has 0
+"Sunrise" is cut: needs 30 pt, has 0
+"Sunrise" is cut: needs 31 pt, has 0
+"Sunrise" is cut: needs 32 pt, has 0
+"Sunrise" is cut: needs 34 pt, has 0
+"Sunrise" is cut: needs 35 pt, has 0
+"Sunset" is cut: needs 22 pt, has 0
+"Sunset" is cut: needs 23 pt, has 0
+"Sunset" is cut: needs 24 pt, has 0
+"Sunset" is cut: needs 25 pt, has 0
+"Sunset" is cut: needs 26 pt, has 0
+"Sunset" is cut: needs 27 pt, has 0
+"Sunset" is cut: needs 28 pt, has 0
+"Sunset" is cut: needs 30 pt, has 0
+"Sunset" is cut: needs 33 pt, has 0
+"Today" is cut: needs 21 pt, has 0
+"Today" is cut: needs 22 pt, has 0
+"Today" is cut: needs 23 pt, has 0
+"Today" is cut: needs 24 pt, has 0
+"Today" is cut: needs 25 pt, has 0
+"Today" is cut: needs 26 pt, has 0
+"Today" is cut: needs 27 pt, has 0
+"Today" is cut: needs 28 pt, has 0
+"Today" is cut: needs 30 pt, has 0
+"Today" is cut: needs 31 pt, has 0
+"Today, Dec 28" is cut: needs 48 pt, has 0
+"Today, Dec 28" is cut: needs 51 pt, has 0
+"Today, Dec 28" is cut: needs 54 pt, has 0
+"Today, Dec 28" is cut: needs 55 pt, has 0
+"Today, Dec 28" is cut: needs 57 pt, has 0
+"Today, Dec 28" is cut: needs 58 pt, has 0
+"Today, Dec 28" is cut: needs 61 pt, has 0
+"Today, Dec 28" is cut: needs 62 pt, has 0
+"Today, Dec 28" is cut: needs 66 pt, has 0
+"Today, Dec 28" is cut: needs 70 pt, has 0
+"Today, Dec 28" is cut: needs 71 pt, has 0
+"UV index" is cut: needs 28 pt, has 0
+"UV index" is cut: needs 30 pt, has 0
+"UV index" is cut: needs 31 pt, has 0
+"UV index" is cut: needs 32 pt, has 0
+"UV index" is cut: needs 33 pt, has 0
+"UV index" is cut: needs 34 pt, has 0
+"UV index" is cut: needs 35 pt, has 0
+"UV index" is cut: needs 36 pt, has 0
+"UV index" is cut: needs 37 pt, has 0
+"UV index" is cut: needs 38 pt, has 0
+"UV index" is cut: needs 40 pt, has 0
+"UV index" is cut: needs 41 pt, has 0
+"Up" is cut: needs 10 pt, has 0
+"Up" is cut: needs 11 pt, has 0
+"Up" is cut: needs 12 pt, has 0
+"Up" is cut: needs 13 pt, has 0
+"Up" is cut: needs 14 pt, has 0
+"Up" is cut: needs 8 pt, has 0
+"Up" is cut: needs 9 pt, has 0
+"W" is cut: needs 10 pt, has 0
+"W" is cut: needs 4 pt, has 0
+"W" is cut: needs 5 pt, has 0
+"W" is cut: needs 6 pt, has 0
+"W" is cut: needs 7 pt, has 0
+"W" is cut: needs 8 pt, has 0
+"W" is cut: needs 9 pt, has 0
+"Week" is cut: needs 18 pt, has 0
+"Week" is cut: needs 19 pt, has 0
+"Week" is cut: needs 20 pt, has 0
+"Week" is cut: needs 21 pt, has 0
+"Week" is cut: needs 22 pt, has 0
+"Week" is cut: needs 23 pt, has 0
+"Week" is cut: needs 24 pt, has 0
+"Week" is cut: needs 25 pt, has 0
+"Week" is cut: needs 27 pt, has 0
+"Week" is cut: needs 29 pt, has 0
+"Wind" is cut: needs 15 pt, has 0
+"Wind" is cut: needs 16 pt, has 0
+"Wind" is cut: needs 17 pt, has 0
+"Wind" is cut: needs 18 pt, has 0
+"Wind" is cut: needs 19 pt, has 0
+"Wind" is cut: needs 20 pt, has 0
+"Wind" is cut: needs 21 pt, has 0
+"Wind" is cut: needs 22 pt, has 0
+"Wind" is cut: needs 23 pt, has 0
+"min" is cut: needs 13 pt, has 0
+"min" is cut: needs 14 pt, has 0
+"min" is cut: needs 15 pt, has 0
+"min" is cut: needs 16 pt, has 0
+"min" is cut: needs 17 pt, has 0
+"min" is cut: needs 19 pt, has 0
+"ms" is cut: needs 10 pt, has 0
+"ms" is cut: needs 11 pt, has 0
+"ms" is cut: needs 12 pt, has 0
+"ms" is cut: needs 13 pt, has 0
+"ms" is cut: needs 14 pt, has 0
+"ms" is cut: needs 8 pt, has 0
+"ms" is cut: needs 9 pt, has 0
+"of 256 GB" is cut: needs 34 pt, has 0
+"of 256 GB" is cut: needs 36 pt, has 0
+"of 256 GB" is cut: needs 39 pt, has 0
+"of 256 GB" is cut: needs 40 pt, has 0
+"of 256 GB" is cut: needs 41 pt, has 0
+"of 256 GB" is cut: needs 43 pt, has 0
+"of 256 GB" is cut: needs 44 pt, has 0
+"of 256 GB" is cut: needs 45 pt, has 0
+"of 256 GB" is cut: needs 46 pt, has 0
+"of 256 GB" is cut: needs 47 pt, has 0
+"of 256 GB" is cut: needs 48 pt, has 0
+"of 256 GB" is cut: needs 49 pt, has 0
+"of 256 GB" is cut: needs 51 pt, has 0
+"of 256 GB" is cut: needs 52 pt, has 0
+"▲ 0.42%" is cut: needs 30 pt, has 0
+"▲ 0.42%" is cut: needs 31 pt, has 0
+"▲ 0.42%" is cut: needs 32 pt, has 0
+"▲ 0.42%" is cut: needs 33 pt, has 0
+"▲ 0.42%" is cut: needs 34 pt, has 0
+"▲ 0.42%" is cut: needs 35 pt, has 0
+"▲ 0.42%" is cut: needs 36 pt, has 0
+"▲ 0.42%" is cut: needs 37 pt, has 0
+"▲ 0.42%" is cut: needs 38 pt, has 0
+"▲ 0.42%" is cut: needs 39 pt, has 0
+"▲ 0.42%" is cut: needs 41 pt, has 0
+"▲ 0.58%" is cut: needs 30 pt, has 0
+"▲ 0.58%" is cut: needs 31 pt, has 0
+"▲ 0.58%" is cut: needs 32 pt, has 0
+"▲ 0.58%" is cut: needs 33 pt, has 0
+"▲ 0.58%" is cut: needs 34 pt, has 0
+"▲ 0.58%" is cut: needs 35 pt, has 0
+"▲ 0.58%" is cut: needs 36 pt, has 0
+"▲ 0.58%" is cut: needs 37 pt, has 0
+"▲ 0.58%" is cut: needs 38 pt, has 0
+"▲ 0.58%" is cut: needs 39 pt, has 0
+"▲ 0.58%" is cut: needs 41 pt, has 0
+"▲ 0.71%" is cut: needs 28 pt, has 0
+"▲ 0.71%" is cut: needs 30 pt, has 0
+"▲ 0.71%" is cut: needs 31 pt, has 0
+"▲ 0.71%" is cut: needs 32 pt, has 0
+"▲ 0.71%" is cut: needs 33 pt, has 0
+"▲ 0.71%" is cut: needs 34 pt, has 0
+"▲ 0.71%" is cut: needs 35 pt, has 0
+"▲ 0.71%" is cut: needs 36 pt, has 0
+"▲ 0.71%" is cut: needs 37 pt, has 0
+"▲ 0.71%" is cut: needs 38 pt, has 0
+"▲ 1.12%" is cut: needs 28 pt, has 0
+"▲ 1.12%" is cut: needs 29 pt, has 0
+"▲ 1.12%" is cut: needs 30 pt, has 0
+"▲ 1.12%" is cut: needs 31 pt, has 0
+"▲ 1.12%" is cut: needs 32 pt, has 0
+"▲ 1.12%" is cut: needs 33 pt, has 0
+"▲ 1.12%" is cut: needs 34 pt, has 0
+"▲ 1.12%" is cut: needs 35 pt, has 0
+"▲ 1.12%" is cut: needs 36 pt, has 0
+"▲ 1.12%" is cut: needs 38 pt, has 0
+"▼ 0.18%" is cut: needs 29 pt, has 0
+"▼ 0.18%" is cut: needs 31 pt, has 0
+"▼ 0.18%" is cut: needs 32 pt, has 0
+"▼ 0.18%" is cut: needs 33 pt, has 0
+"▼ 0.18%" is cut: needs 34 pt, has 0
+"▼ 0.18%" is cut: needs 35 pt, has 0
+"▼ 0.18%" is cut: needs 36 pt, has 0
+"▼ 0.18%" is cut: needs 37 pt, has 0
+"▼ 0.18%" is cut: needs 38 pt, has 0
+"▼ 0.18%" is cut: needs 39 pt, has 0
+"▼ 0.36%" is cut: needs 30 pt, has 0
+"▼ 0.36%" is cut: needs 31 pt, has 0
+"▼ 0.36%" is cut: needs 32 pt, has 0
+"▼ 0.36%" is cut: needs 33 pt, has 0
+"▼ 0.36%" is cut: needs 34 pt, has 0
+"▼ 0.36%" is cut: needs 35 pt, has 0
+"▼ 0.36%" is cut: needs 36 pt, has 0
+"▼ 0.36%" is cut: needs 37 pt, has 0
+"▼ 0.36%" is cut: needs 38 pt, has 0
+"▼ 0.36%" is cut: needs 39 pt, has 0
+"▼ 0.36%" is cut: needs 41 pt, has 0
+blueprint performance large: needs 345 pt, has 324
+blueprint performance large: needs 370 pt, has 354
+blueprint performance large: needs 392 pt, has 382
+colorBlock performance large: needs 347 pt, has 324
+colorBlock performance large: needs 368 pt, has 354
+colorBlock performance large: needs 387 pt, has 382
+colorBlock weather small: needs 153 pt, has 148
+colorBlock weather small: needs 163 pt, has 158
+colorBlock weather small: needs 174 pt, has 170
+daylight performance large: needs 367 pt, has 338
+daylight performance large: needs 393 pt, has 364
+daylight performance large: needs 417 pt, has 386
+daylight weather small: needs 153 pt, has 148
+daylight weather small: needs 163 pt, has 158
+daylight weather small: needs 174 pt, has 170
+departures performance large: needs 342 pt, has 327
+departures performance large: needs 364 pt, has 354
+departures performance large: needs 384 pt, has 382
+departures weather large: needs 337 pt, has 324
+departures weather large: needs 363 pt, has 354
+departures weather large: needs 389 pt, has 382
+departures weather small: needs 156 pt, has 148
+departures weather small: needs 166 pt, has 158
+departures weather small: needs 178 pt, has 170
+glass performance large: needs 367 pt, has 338
+glass performance large: needs 393 pt, has 364
+glass performance large: needs 417 pt, has 386
+glass weather small: needs 153 pt, has 148
+glass weather small: needs 163 pt, has 158
+glass weather small: needs 174 pt, has 170
+neon performance large: needs 342 pt, has 324
+neon performance large: needs 367 pt, has 354
+neon performance large: needs 387 pt, has 382
