@@ -1,3 +1,4 @@
+import os
 import SwiftUI
 import WidgetKit
 
@@ -29,6 +30,9 @@ struct Provider: AppIntentTimelineProvider {
     }
 
     func timeline(for c: LookIntent, in context: Context) async -> Timeline<Entry> {
+        #if DEBUG
+        Logger().notice("DWLOOK \(kind.rawValue, privacy: .public) got \(c.look.rawValue, privacy: .public)")
+        #endif
         let content = await Loader.load(kind), look = c.look.look, now = Date.now
         func entry(_ d: Date, _ x: CardContent) -> Entry { Entry(date: d, kind: kind, look: look, content: x) }
         switch content {
