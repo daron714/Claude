@@ -1,6 +1,7 @@
 name: Desk Widgets iOS
 # Builds the iPhone app on a cloud Mac, tests it in the Simulator, and saves the pictures in ios/TestResults.
 on:
+  workflow_dispatch:
   push:
     branches: [claude/sweet-einstein-xbp0n5]
     paths: ['ios/**', '.github/workflows/ios.yml', '!ios/TestResults/**', '!ios/**.md']
@@ -15,6 +16,7 @@ jobs:
         include:
           - {os: macos-26, sim: 'iOS 26', phone: 'iPhone 17 (', out: ios26}
           - {os: macos-15, sim: 'iOS 18', phone: 'iPhone 16 (', out: ios18}
+          - {os: macos-15-intel, sim: 'iOS 18', phone: 'iPhone 16 (', out: ios18-intel}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults: {run: {working-directory: ios}}
