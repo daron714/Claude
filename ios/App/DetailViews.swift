@@ -94,6 +94,7 @@ struct WeatherSections: View {
     @State private var city = Store.city
     @State private var units = Store.units
     @State private var status = Locator().status
+    @FocusState private var typing: Bool
 
     var body: some View {
         Section("Place") {
@@ -103,7 +104,7 @@ struct WeatherSections: View {
             }
             if let c = city { choice(c.name, c.detail, true) }
             TextField("Search for a city", text: $search).textContentType(.addressCity).autocorrectionDisabled().submitLabel(.search)
-                .accessibilityIdentifier("city-search")
+                .focused($typing).accessibilityIdentifier("city-search")
                 .task(id: search) { await find() }
             ForEach(found) { p in
                 Button { pick(p) } label: { choice(p.name, p.detail, false) }
@@ -118,7 +119,7 @@ struct WeatherSections: View {
     }
     private func choice(_ a: String, _ b: String, _ on: Bool) -> some View {
         HStack {
-            VStack(alignment: .leading) { Text(a).foregroundStyle(Color.primary); if !b.isEmpty { Text(b).font(.footnote).foregroundStyle(.secondary) } }
+            VStack(alignment: .leading) { Text(a).foregroundStyle(Color.primary); if !b.isEmpty { Text(b).font(.footnote).foregroundStyle(Color.secondary) } }
             Spacer()
             if on { Image(systemName: "checkmark").foregroundStyle(.tint) }
         }
@@ -139,7 +140,7 @@ struct WeatherSections: View {
         do { found = try await WeatherService.search(q); if found.isEmpty { message = "No city found" } }
         catch { if !Task.isCancelled { found = []; message = "Search needs an internet connection" } }
     }
-    private func pick(_ p: Place) { city = p; Store.city = p; search = ""; found = []; model.changed(.weather) }
+    private func pick(_ p: Place) { city = p; Store.city = p; search = ""; found = []; typing = false; model.changed(.weather) }
 }
 
 struct StockSections: View {
@@ -148,6 +149,7 @@ struct StockSections: View {
     @State private var search = ""
     @State private var found: [Listing] = []
     @State private var message: String?
+    @FocusState private var typing: Bool
 
     var body: some View {
         Section {
@@ -167,11 +169,11 @@ struct StockSections: View {
             HStack { Text("Your list"); Spacer(); EditButton().font(.footnote).textCase(nil) }
         } footer: { Text("Prices are unofficial data from Yahoo Finance. They may be delayed or stop working. Don't trade on them.") }
         Section("Add") {
-            TextField("Company or symbol", text: $search).autocorrectionDisabled().textInputAutocapitalization(.never).accessibilityIdentifier("stock-search")
+            TextField("Company or symbol", text: $search).autocorrectionDisabled().textInputAutocapitalization(.never).focused($typing).accessibilityIdentifier("stock-search")
                 .task(id: search) { await find() }
             ForEach(found) { f in
-                Button { list.append(f.symbol); search = ""; found = []; save() } label: {
-                    HStack { VStack(alignment: .leading) { Text(f.symbol).foregroundStyle(Color.primary); Text(f.name).font(.footnote).foregroundStyle(.secondary) }; Spacer(); Image(systemName: "plus.circle") }
+                Button { list.append(f.symbol); search = ""; found = []; typing = false; save() } label: {
+                    HStack { VStack(alignment: .leading) { Text(f.symbol).foregroundStyle(Color.primary); Text(f.name).font(.footnote).foregroundStyle(Color.secondary) }; Spacer(); Image(systemName: "plus.circle") }
                 }.disabled(list.contains(f.symbol))
             }
             if let message { Text(message).foregroundStyle(.secondary) }

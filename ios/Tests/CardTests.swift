@@ -14,13 +14,13 @@ let shots = URL(fileURLWithPath: "/tmp/deskshots")
     ]
     let now = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 28, hour: 9, minute: 41))!
 
-    override func setUp() { FitCheck.on = true; FitCheck.faults = []; try? FileManager.default.createDirectory(at: shots, withIntermediateDirectories: true) }
+    override func setUp() { FitCheck.on = true; FitCheck.bad = [:]; FitCheck.good = []; try? FileManager.default.createDirectory(at: shots, withIntermediateDirectories: true) }
 
-    func card(_ l: Look, _ k: Kind, _ s: CardSize, _ c: CardContent, _ size: CGSize, accented: Bool = false) -> some View {
+    func card(_ l: Look, _ k: Kind, _ s: CardSize, _ c: CardContent, _ size: CGSize, accented: Bool = false, tag: String = "") -> some View {
         let shape = RoundedRectangle(cornerRadius: 23, style: .continuous)
         return ZStack {
             if accented { LinearGradient(colors: [Color(white: 0.34), Color(white: 0.22)], startPoint: .top, endPoint: .bottom) } else { CardBackground(t: Theme(look: l, kind: k, alert: c.alert)) }
-            WidgetCard(look: l, kind: k, size: s, content: c, now: now, accented: accented)
+            WidgetCard(look: l, kind: k, size: s, content: c, now: now, accented: accented, tag: tag)
         }.frame(width: size.width, height: size.height).containerShape(shape).clipShape(shape)
     }
     func save(_ v: some View, _ name: String) throws {
@@ -82,8 +82,8 @@ let shots = URL(fileURLWithPath: "/tmp/deskshots")
                     ForEach(0..<3, id: \.self) { r in
                         HStack(alignment: .top, spacing: 10) {
                             ForEach(Array(group.dropFirst(r * 4).prefix(4).enumerated()), id: \.offset) { _, x in
-                                self.card(l, x.1, .small, x.2, Self.phones[0].1[.small]!)
-                                self.card(l, x.1, .medium, x.2, Self.phones[0].1[.medium]!)
+                                self.card(l, x.1, .small, x.2, Self.phones[0].1[.small]!, tag: x.0)
+                                self.card(l, x.1, .medium, x.2, Self.phones[0].1[.medium]!, tag: x.0)
                             }
                         }
                     }
@@ -92,14 +92,14 @@ let shots = URL(fileURLWithPath: "/tmp/deskshots")
             }
             let picked = [0, 1, 2, 4, 5, 9, 10, 12, 13, 17, 20].map { states[$0] }
             let large = HStack(spacing: 10) {
-                ForEach(Array(picked.enumerated()), id: \.offset) { _, x in self.card(l, x.1, .large, x.2, Self.phones[0].1[.large]!) }
+                ForEach(Array(picked.enumerated()), id: \.offset) { _, x in self.card(l, x.1, .large, x.2, Self.phones[0].1[.large]!, tag: x.0) }
             }
             try save(large, "\(l.rawValue)-trouble-large")
         }
         report()
     }
     func report() {
-        let f = FitCheck.faults.sorted()
+        let f = FitCheck.faults
         try? f.joined(separator: "\n").write(to: shots.appendingPathComponent("faults-\(name.filter(\.isLetter)).txt"), atomically: true, encoding: .utf8)
         XCTAssert(f.isEmpty, "\(f.count) things do not fit:\n" + f.prefix(60).joined(separator: "\n"))
     }

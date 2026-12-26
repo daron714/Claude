@@ -17,16 +17,18 @@ enum CardContent {
 struct WidgetCard: View {
     var look: Look, kind: Kind, size: CardSize, content: CardContent, now: Date = .now
     var accented = false
+    var tag = ""
 
     static func pad(_ s: CardSize) -> CGFloat { s == .large ? 17 : 14 }
 
     var body: some View {
         GeometryReader { g in
+            let name = "\(look.rawValue) \(kind.rawValue) \(size.rawValue) \(tag) \(Int(g.size.width))"
             let base: CGSize = size == .small ? .init(width: 158, height: 158) : size == .medium ? .init(width: 338, height: 158) : .init(width: 338, height: 354)
-            let t = Theme(look: look, kind: kind, accented: accented, alert: content.alert, k: min(1.1, max(0.86, min(g.size.width / base.width, g.size.height / base.height))))
+            let t = Theme(look: look, kind: kind, accented: accented, alert: content.alert, k: min(1.1, max(0.86, min(g.size.width / base.width, g.size.height / base.height))), tag: name)
             let inner = face.padding(Self.pad(size) * t.k)
             Group {
-                if FitCheck.on { FitProbe(name: "\(look.rawValue) \(kind.rawValue) \(size.rawValue)", minScale: 1, vertical: true) { inner } } else { inner }
+                if FitCheck.on { FitProbe(name: name, minScale: 1, vertical: true) { inner } } else { inner }
             }
             .frame(width: g.size.width, height: g.size.height)
             .overlay {
@@ -44,7 +46,7 @@ struct WidgetCard: View {
         case .battery(let r?, let log): BatteryFace(size: size, r: r, log: log)
         case .battery: Notice(icon: "battery.50percent", title: "No reading yet", hint: "Open the app once")
         case .weather(let w?, let problem): WeatherFace(size: size, w: w, problem: problem, now: now)
-        case .weather(nil, let problem): Notice(icon: "location.slash", title: problem ?? "No weather yet", hint: "Tap to set it up")
+        case .weather(nil, let problem): Notice(icon: "location.slash", title: problem ?? "No weather yet", hint: problem == "Weather not available" ? "It will try again soon" : "Tap to set it up")
         case .stocks(let q, let problem):
             if q.isEmpty { Notice(icon: "chart.line.uptrend.xyaxis", title: problem ?? "No stocks", hint: problem == nil ? "Add some in the app" : "It will try again soon") }
             else { StocksFace(size: size, quotes: q, problem: problem) }
@@ -60,7 +62,7 @@ struct Notice: View {
     var icon: String, title: String, hint: String
     var body: some View {
         VStack(spacing: 6) {
-            Image(systemName: icon).font(.system(size: 26 * t.k, weight: .light)).foregroundStyle(t.accent)
+            Image(systemName: icon).font(.system(size: 26 * t.k, weight: .light)).foregroundStyle(t.mark)
             Lbl(title, 14, strong: true)
             Lbl(hint, 11.5, dim: true)
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -112,16 +114,16 @@ struct PerformanceFace: View {
             }
         case .large:
             VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .top) { storage(54); Spacer(); VStack(alignment: .trailing, spacing: 1) { Lbl("Heat", 12, dim: true); Lbl(r.heat, 17, strong: true) } }
+                HStack(alignment: .top) { storage(48, total: false); Spacer(); VStack(alignment: .trailing, spacing: 1) { Lbl("Heat", 12, dim: true); Lbl(r.heat, 17, strong: true) } }
                 BarView(to: r.usedShare, height: 10).padding(.top, 8)
-                Lbl("\(pct(r.usedShare)) used", 11.5, dim: true).padding(.top, 3)
+                Lbl("\(pct(r.usedShare)) used of \(gb(Double(r.total))) GB", 11.5, dim: true).padding(.top, 3)
                 Spacer(minLength: 6); Rule(); Spacer(minLength: 6)
                 if t.prefersBars {
-                    VStack(spacing: 12) { bar("Memory, estimated", r.memShare, pct(r.memShare), 9); bar("Processor", r.cpu ?? 0, cpu, 9) }
+                    VStack(spacing: 12) { bar("Memory (est.)", r.memShare, pct(r.memShare), 9); bar("Processor", r.cpu ?? 0, cpu, 9) }
                 } else {
                     HStack(spacing: 14) {
-                        dial("Memory, estimated", r.memShare, pct(r.memShare), 88).frame(maxWidth: .infinity)
-                        dial("Processor", r.cpu ?? 0, cpu, 88).frame(maxWidth: .infinity)
+                        dial("Memory (est.)", r.memShare, pct(r.memShare), 80).frame(maxWidth: .infinity)
+                        dial("Processor", r.cpu ?? 0, cpu, 80).frame(maxWidth: .infinity)
                     }
                 }
                 Spacer(minLength: 6); Rule(); Spacer(minLength: 6)
@@ -129,18 +131,17 @@ struct PerformanceFace: View {
                     HStack(alignment: .top, spacing: 8) {
                         fact("Down", speedText(s.down), "Mbps"); fact("Up", speedText(s.up), "Mbps"); fact("Delay", "\(Int(s.delay.rounded()))", "ms")
                     }
-                    Lbl(stamp(s.date, "Speed tested"), 11, dim: true).padding(.top, 3)
                 } else { Lbl("No speed test yet. Run one in the app.", 13, dim: true) }
                 Spacer(minLength: 4)
-                Lbl(stamp(r.date), 11, dim: true)
+                HStack { if let s = speed { Lbl(stamp(s.date, "Speed"), 11, dim: true) }; Spacer(minLength: 4); Lbl(stamp(r.date), 11, dim: true) }
             }
         }
     }
-    private func storage(_ s: CGFloat) -> some View {
+    private func storage(_ s: CGFloat, total: Bool = true) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Lbl("Storage free", 12, dim: true)
             Num(gb(Double(r.free)), s, unit: "GB").widgetAccentable()
-            Lbl("of \(gb(Double(r.total))) GB", 12, dim: true)
+            if total { Lbl("of \(gb(Double(r.total))) GB", 12, dim: true) }
         }
     }
     private func dial(_ n: String, _ v: Double, _ s: String, _ d: CGFloat) -> some View {
@@ -209,7 +210,7 @@ struct BatteryFace: View {
     private var hue: Color? { r.alert == 0 ? nil : t.fill }
     private func symbol(_ s: CGFloat) -> some View {
         Image(systemName: r.state == .charging || r.state == .full ? "bolt.fill" : r.alert > 0 ? "exclamationmark.triangle.fill" : r.lowPower ? "leaf.fill" : "battery.100percent")
-            .font(.system(size: s * t.k)).foregroundStyle(hue ?? t.accent).accessibilityHidden(true)
+            .font(.system(size: s * t.k)).foregroundStyle(hue ?? t.mark).accessibilityHidden(true)
     }
     private var side: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -242,7 +243,7 @@ struct WeatherFace: View {
     private var time: String { (problem == nil ? "" : "Offline, ") + stamp(w.date, problem == nil ? "Updated" : "") }
 
     private func points(_ n: Int) -> [HourPoint] {
-        w.next(n, from: now).enumerated().map { HourPoint(id: $0, label: $0 == 0 ? "Now" : w.hourLabel($1.date), symbol: Weather.about($1.code, day: $1.day).symbol, temp: $1.temp) }
+        w.next(n, from: now).enumerated().map { HourPoint(id: $0, label: $0 == 0 ? "Now" : w.hourLabel($1.date), symbol: Weather.about($1.code, day: $1.day).symbol, temp: $0 == 0 && abs(now.timeIntervalSince(w.date)) < 3600 ? w.temp : $1.temp) }
     }
 
     var body: some View {
@@ -250,7 +251,7 @@ struct WeatherFace: View {
         case .small:
             VStack(alignment: .leading, spacing: 1) {
                 HStack(alignment: .top) {
-                    Num(deg(w.temp), 46).widgetAccentable()
+                    Num(deg(w.temp), 40).widgetAccentable()
                     Spacer(minLength: 0)
                     icon(20)
                 }
@@ -266,7 +267,7 @@ struct WeatherFace: View {
         case .large:
             VStack(spacing: 0) {
                 header(46)
-                HourStrip(hours: points(8)).frame(height: 74 * t.k).padding(.top, 6)
+                HourStrip(hours: points(8)).frame(height: 70 * t.k).padding(.top, 5)
                 Spacer(minLength: 3); Rule(); Spacer(minLength: 3)
                 days
                 Spacer(minLength: 3); Rule(); Spacer(minLength: 3)
@@ -275,7 +276,7 @@ struct WeatherFace: View {
         }
     }
     private func icon(_ s: CGFloat) -> some View {
-        Image(systemName: about.symbol).font(.system(size: s * t.k, weight: t.look == .colorBlock ? .heavy : .light)).foregroundStyle(t.accent).accessibilityHidden(true)
+        Image(systemName: about.symbol).font(.system(size: s * t.k, weight: t.look == .colorBlock ? .heavy : .light)).foregroundStyle(t.mark).accessibilityHidden(true)
     }
     private func header(_ s: CGFloat) -> some View {
         HStack(alignment: .center, spacing: 10) {
@@ -289,7 +290,7 @@ struct WeatherFace: View {
                 Lbl(w.place, 11, dim: true, mayCut: true)
                 Lbl(problem == nil ? stamp(w.date, "") : "Offline", 11, dim: true, color: problem == nil ? nil : t.warn)
                 if problem != nil { Lbl(stamp(w.date, ""), 11, dim: true) }
-            }.frame(maxWidth: 74 * t.k, alignment: .trailing)
+            }.frame(maxWidth: 80 * t.k, alignment: .trailing)
         }
     }
     private var days: some View {
@@ -347,7 +348,7 @@ struct StocksFace: View {
                 ForEach(quotes.dropFirst().prefix(1)) { r in
                     HStack(spacing: 4) { Lbl(r.short, 11.5, dim: true, mayCut: true); Spacer(minLength: 2); Lbl(change(r), 11.5, color: hue(r)).layoutPriority(1) }
                 }
-                Lbl(problem == nil ? stamp(latest, "Delayed") : "Offline, " + stamp(latest, ""), 10, dim: true)
+                Lbl(problem == nil ? stamp(latest, "As of") : "Offline, " + stamp(latest, ""), 10, dim: true)
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         case .medium:
             VStack(spacing: 3) {
@@ -392,9 +393,9 @@ struct StocksFace: View {
     }
     private var footer: some View {
         HStack {
-            Lbl(quotes.count > (size == .medium ? 6 : 8) ? "May be delayed. More in the app" : "May be delayed", 10.5, dim: true)
+            Lbl(quotes.count > (size == .medium ? 6 : 8) ? "May be delayed, more in app" : "May be delayed", 10.5, dim: true)
             Spacer(minLength: 4)
-            Lbl(problem == nil ? stamp(latest) : "Offline, " + stamp(latest, ""), 10.5, dim: true, color: problem == nil ? nil : t.warn)
+            Lbl(problem == nil ? stamp(latest, "As of") : "Offline, " + stamp(latest, ""), 10.5, dim: true, color: problem == nil ? nil : t.warn)
         }
     }
 }
@@ -422,7 +423,7 @@ struct CalendarFace: View {
                 switch s.state.mode {
                 case .day:
                     HStack(alignment: .top, spacing: 12) {
-                        countdown(38).frame(width: 86 * t.k, alignment: .leading)
+                        countdown(38).frame(width: 80 * t.k, alignment: .leading)
                         VStack(alignment: .leading, spacing: 2) { Lbl(s.state.title(s.now), 11.5, dim: true); list(eventsToShow, max: 3) }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     }.frame(maxHeight: .infinity)
                 case .week: week(titles: false)
@@ -438,18 +439,18 @@ struct CalendarFace: View {
                 }
             }
         case .large:
-            VStack(spacing: 9) {
+            VStack(spacing: 7) {
                 HStack(spacing: 5) { arrows.frame(width: 126 * t.k); Spacer(minLength: 4); modes(short: false).frame(width: 162 * t.k) }
                 switch s.state.mode {
                 case .day:
                     HStack(alignment: .bottom) { countdown(50); Spacer(minLength: 8); Lbl(s.state.title(s.now), 14, strong: true) }
                     Rule()
-                    list(eventsToShow, max: 6, two: true).frame(maxHeight: .infinity, alignment: .top)
+                    list(eventsToShow, max: 5, two: true).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 case .week:
                     HStack { Lbl(s.state.title(s.now), 14, strong: true); Spacer(minLength: 4); Lbl(count(s.events.count), 12, dim: true) }
                     week(titles: false).frame(height: 78 * t.k)
                     Rule()
-                    list(s.events.filter { $0.end > s.now || !isThisSpan }, max: 5, days: true, two: false).frame(maxHeight: .infinity, alignment: .top)
+                    list(s.events.filter { $0.end > s.now || !isThisSpan }, max: 7, days: true, two: false).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 case .month:
                     HStack { Lbl(s.state.title(s.now), 14, strong: true); Spacer(minLength: 4); Lbl(count(s.events.count), 12, dim: true) }
                     month(big: true)
@@ -503,9 +504,9 @@ struct CalendarFace: View {
 
     @ViewBuilder private func countdown(_ size: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Lbl("Next in", 11.5, dim: true)
-            if let c = s.countdown { Num(c.value, c.value.count > 4 ? size * 0.72 : c.value.count > 2 ? size * 0.82 : size).widgetAccentable(); Lbl(c.unit, 12, dim: true) }
-            else { Lbl("Nothing", 15, strong: true); Lbl("for 2 weeks", 12, dim: true) }
+            if let c = s.countdown, self.size == .large { Lbl("Next in", 11.5, dim: true); Num(c.value, c.value.count > 4 ? size * 0.8 : size, unit: c.unit).widgetAccentable() }
+            else if let c = s.countdown { Lbl("Next in", 11.5, dim: true); Num(c.value, c.value.count > 4 ? size * 0.72 : c.value.count > 2 ? size * 0.82 : size).widgetAccentable(); Lbl(c.unit, 12, dim: true) }
+            else { Lbl("All clear", 15, strong: true); Lbl("for 2 weeks", 12, dim: true) }
         }
     }
     @ViewBuilder private var nextLine: some View {
@@ -529,7 +530,7 @@ struct CalendarFace: View {
                     Link(destination: x.url) {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Lbl(days ? x.start.formatted(.dateTime.weekday(.abbreviated)) + " " + when(x, short: true) : when(x), 12, dim: true)
-                                .frame(width: (days ? 92 : 58) * t.k, alignment: .leading)
+                                .frame(width: (days ? 96 : 60) * t.k, alignment: .leading)
                             VStack(alignment: .leading, spacing: 0) {
                                 Lbl(x.title, 13, strong: true, mayCut: true)
                                 if two { Lbl(x.allDay ? (x.place.isEmpty ? "All day" : x.place) : "Until " + clock(x.end) + (x.join != nil ? ", video call" : x.place.isEmpty ? "" : ", " + x.place), 11, dim: true, mayCut: true) }

@@ -31,7 +31,13 @@ struct Hatch: View {
 /// Used by the tests only: notes every text that does not fit and every card that is too tall.
 enum FitCheck {
     nonisolated(unsafe) static var on = false
-    nonisolated(unsafe) static var faults: Set<String> = []
+    /// Layout tries several sizes, so something only counts as cut if it never got enough room.
+    nonisolated(unsafe) static var bad: [String: String] = [:]
+    nonisolated(unsafe) static var good: Set<String> = []
+    static var faults: [String] { bad.filter { !good.contains($0.key) }.map(\.value).sorted() }
+    static func note(_ key: String, need: CGFloat, has: CGFloat) {
+        if need <= has + 1 { good.insert(key) } else if has > 0 { bad[key] = "\(key): needs \(Int(need)) pt, has \(Int(has))" }
+    }
 }
 struct FitProbe: Layout {
     var name: String
@@ -43,10 +49,10 @@ struct FitProbe: Layout {
     func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         if vertical {
             let need = subviews[0].sizeThatFits(ProposedViewSize(width: b.width, height: nil)).height
-            if need > b.height + 1 { FitCheck.faults.insert("\(name): needs \(Int(need)) pt, has \(Int(b.height))") }
+            FitCheck.note(name + " height", need: need, has: b.height)
         } else {
             let need = subviews[0].sizeThatFits(.unspecified).width * minScale
-            if need > b.width + 1 { FitCheck.faults.insert("\"\(name)\" is cut: needs \(Int(need)) pt, has \(Int(b.width))") }
+            FitCheck.note(name, need: need, has: b.width)
         }
         subviews[0].place(at: b.origin, proposal: ProposedViewSize(b.size))
     }
@@ -63,8 +69,8 @@ struct Lbl: View {
     }
     var body: some View {
         let text = Text(s).font(t.text(size, strong: strong)).foregroundStyle(color ?? (dim ? t.dim : t.ink))
-            .lineLimit(1).minimumScaleFactor(mayCut ? 1 : 0.75).truncationMode(.tail)
-        if FitCheck.on && !mayCut { FitProbe(name: s, minScale: 0.75) { text } } else { text }
+            .lineLimit(1).minimumScaleFactor(mayCut ? 1 : 0.75).truncationMode(.tail).fixedSize(horizontal: false, vertical: true)
+        if FitCheck.on && !mayCut { FitProbe(name: t.tag + " '" + s + "'", minScale: 0.75) { text } } else { text }
     }
 }
 
@@ -78,7 +84,7 @@ struct Num: View {
     var body: some View {
         HStack(alignment: .lastTextBaseline, spacing: size * 0.09) {
             digits
-            if let unit { Text(unit).font(t.text(max(11, size * 0.36), strong: true)).foregroundStyle(color ?? t.ink).lineLimit(1).fixedSize() }
+            if let unit { Text(unit).font(t.text(max(11, size * 0.36), strong: ![.daylight, .glass, .blueprint].contains(t.look))).foregroundStyle(color ?? t.ink).lineLimit(1).fixedSize() }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(s + (unit.map { " " + $0 } ?? ""))
@@ -90,9 +96,9 @@ struct Num: View {
             }
         } else {
             let text = Text(s).font(t.num(size)).monospacedDigit().foregroundStyle(color ?? t.ink)
-                .lineLimit(1).minimumScaleFactor(0.6)
+                .lineLimit(1).minimumScaleFactor(0.6).fixedSize(horizontal: false, vertical: true)
                 .shadow(color: t.look == .neon && !t.accented && size > 20 ? t.accent.opacity(0.75) : .clear, radius: size * 0.14)
-            if FitCheck.on { FitProbe(name: s, minScale: 0.6) { text } } else { text }
+            if FitCheck.on { FitProbe(name: t.tag + " '" + s + "'", minScale: 0.6) { text } } else { text }
         }
     }
 }

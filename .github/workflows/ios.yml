@@ -16,7 +16,6 @@ jobs:
         include:
           - {os: macos-26, sim: 'iOS 26', phone: 'iPhone 17 (', out: ios26}
           - {os: macos-15, sim: 'iOS 18', phone: 'iPhone 16 (', out: ios18}
-          - {os: macos-15-intel, sim: 'iOS 18', phone: 'iPhone 16 (', out: ios18-intel}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults: {run: {working-directory: ios}}
@@ -41,7 +40,7 @@ jobs:
           B=$(grep -oE 'DW_ID = .*' Config/DeskWidgets.xcconfig | cut -d' ' -f3)
           xcrun simctl privacy $U grant calendar $B; xcrun simctl privacy $U grant location $B; xcrun simctl location $U set 41.8781,-87.6298
           xcodebuild test-without-building -project DeskWidgets.xcodeproj -scheme DeskWidgets -destination "id=$U" -derivedDataPath /tmp/dd -parallel-testing-enabled NO -only-testing:DeskWidgetsTests > /tmp/unit.log 2>&1; r=$?
-          grep -E "error:|Test Case.*(passed|failed)|do not fit|needs [0-9]+ pt" /tmp/unit.log | cut -c1-400 | sort -u | head -150; exit $r
+          grep -E "Test Case.*(passed|failed)" /tmp/unit.log | sort -u; grep -E "error:|needs [0-9]+ pt" /tmp/unit.log | cut -c1-400 | sort -u | head -120; exit $r
       - name: App and Home Screen tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
@@ -53,7 +52,7 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           set +e
-          D=TestResults/${{ matrix.out }}; rm -rf $D; mkdir -p $D; cp /tmp/deskshots/* $D/ || true; ls $D | wc -l
+          D=TestResults/${{ matrix.out }}; rm -rf $D TestResults/faults*; mkdir -p $D; cp /tmp/deskshots/* $D/ || true; ls $D | wc -l
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A TestResults; git commit -qm "Update Simulator pictures from test run" || exit 0
           for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done

@@ -100,8 +100,8 @@ struct Palette {
             return Palette([0x17181A], ink: 0xFFD21F, dim: 0xD6D3C8, accent: 0xFFD21F, accent2: 0xF3F0E4,
                            good: 0xFFD21F, bad: 0xFFD21F, warn: 0xFF9F2E, crit: 0xFF7A66, track: 0x3E4045, tile: 0x2C2E32)
         case .glass:
-            return Palette([0x596A7B, 0x3C4957], ink: 0xFFFFFF, dim: 0xEAF0F5, accent: 0xFFFFFF, accent2: 0xFFFFFF,
-                           good: 0xD5FFE6, bad: 0xFFE0DC, warn: 0xFFE9B5, crit: 0xFFD6D0, track: 0x8291A0, tile: 0x6A7A8A)
+            return Palette([0x4E5D6C, 0x38444F], ink: 0xFFFFFF, dim: 0xEAF0F5, accent: 0xFFFFFF, accent2: 0xFFFFFF,
+                           good: 0xD5FFE6, bad: 0xFFE0DC, warn: 0xFFE9B5, crit: 0xFFD6D0, track: 0x7A8998, tile: 0x5E6D7C)
         }
     }
 }
@@ -116,10 +116,15 @@ struct Theme {
     /// Scales lettering to the phone: 1 on a standard iPhone.
     var k: CGFloat = 1
 
+    /// Names the card in test reports.
+    var tag = ""
+
     var p: Palette { .of(look, kind, alert: alert) }
     var ink: Color { accented ? .white : p.ink.color }
     var dim: Color { accented ? .white.opacity(0.78) : p.dim.color }
     var accent: Color { accented ? .white : p.accent.color }
+    /// Plain symbols. Red means trouble in Daylight, so they stay black there.
+    var mark: Color { look == .daylight ? ink : accent }
     var accent2: Color { accented ? .white.opacity(0.7) : p.accent2.color }
     var good: Color { accented ? .white : p.good.color }
     var bad: Color { accented ? .white : p.bad.color }
@@ -155,7 +160,7 @@ struct Theme {
         case .phosphor: return .custom(strong ? "Courier-Bold" : "Courier", fixedSize: s * 0.98)
         case .colorBlock: return .system(size: s, weight: strong ? .heavy : .semibold, design: .rounded)
         case .blueprint: return .system(size: s * 0.88, weight: strong ? .semibold : .regular, design: .monospaced)
-        case .departures: return .system(size: s * 1.1, weight: strong ? .semibold : .medium).width(.condensed)
+        case .departures: return .system(size: s * 1.04, weight: strong ? .semibold : .medium).width(.condensed)
         case .glass: return .system(size: s, weight: strong ? .medium : .regular)
         }
     }

@@ -24,17 +24,61 @@ import XCTest
         } else { XCTFail("no city search") }
     }
 
+    /// Puts the medium size of all five widgets on the Home Screen.
     func test2Widgets() {
         XCUIDevice.shared.press(.home); sleep(2)
-        XCUIDevice.shared.press(.home); sleep(2)
-        home.swipeLeft(); sleep(1)
         for i in 0..<5 { add(i) }
-        sleep(12); shot("home-1"); home.swipeLeft(); sleep(3); shot("home-2"); home.swipeLeft(); sleep(3); shot("home-3")
+        sleep(10)
+        for i in 0..<4 { shot("home-\(i)"); home.swipeLeft(); sleep(2) }
+    }
+    /// Taps the calendar widget's own buttons, then gives one widget its own look.
+    func test3ButtonsAndOwnLook() {
+        findCalendar()
+        let week = home.buttons["Week"].firstMatch
+        guard week.waitForExistence(timeout: 5) else { shot("fail-week"); return XCTFail("calendar buttons not found") }
+        week.tap(); sleep(4); shot("cal-week")
+        home.buttons["Forward"].firstMatch.tap(); sleep(4); shot("cal-week-next")
+        home.buttons["Month"].firstMatch.tap(); sleep(4); shot("cal-month")
+        home.buttons["Day"].firstMatch.tap(); sleep(3); home.buttons["Today"].firstMatch.tap(); sleep(4); shot("cal-today")
+        week.press(forDuration: 1.6); sleep(2); shot("cal-menu")
+        let edit = home.buttons["Edit Widget"].firstMatch
+        guard edit.waitForExistence(timeout: 5) else { return XCTFail("no Edit Widget") }
+        edit.tap(); sleep(3); shot("edit-1")
+        let row = home.buttons.matching(NSPredicate(format: "label CONTAINS 'Same as the app'")).firstMatch
+        let cell = home.staticTexts["Same as the app"].firstMatch
+        if row.exists { row.tap() } else if cell.exists { cell.tap() } else { try? home.debugDescription.write(toFile: "/tmp/deskshots/tree-edit.txt", atomically: true, encoding: .utf8); return XCTFail("no look setting") }
+        sleep(2); shot("edit-2")
+        let look = home.buttons.matching(NSPredicate(format: "label CONTAINS 'Phosphor'")).firstMatch
+        if look.waitForExistence(timeout: 5) { look.tap() } else { home.staticTexts["Phosphor"].firstMatch.tap() }
+        sleep(2); XCUIDevice.shared.press(.home); sleep(5); shot("own-look")
+    }
+    /// Switches the Home Screen to Clear, then to Tinted.
+    func test4ClearAndTinted() {
+        findCalendar()
+        for style in ["Clear", "Tinted"] {
+            home.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.80)).press(forDuration: 2.2); sleep(1)
+            home.buttons["Edit"].firstMatch.tap(); sleep(1)
+            let c = home.buttons["Customize"].firstMatch
+            guard c.waitForExistence(timeout: 5) else { shot("fail-customize"); return XCTFail("no Customize") }
+            c.tap(); sleep(2)
+            let b = home.buttons.matching(NSPredicate(format: "label CONTAINS %@", style)).firstMatch
+            if b.waitForExistence(timeout: 5) { b.tap() } else { shot("fail-\(style)"); try? home.debugDescription.write(toFile: "/tmp/deskshots/tree-style.txt", atomically: true, encoding: .utf8) }
+            sleep(2)
+            home.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.2)).tap(); sleep(1); XCUIDevice.shared.press(.home); sleep(4); shot("style-\(style)")
+            home.swipeRight(); sleep(3); shot("style-\(style)-2"); home.swipeLeft(); sleep(1)
+        }
+    }
+
+    func allow() { let a = home.buttons["Allow"].firstMatch; if a.waitForExistence(timeout: 2) { a.tap(); sleep(1) } }
+    func findCalendar() {
+        XCUIDevice.shared.press(.home); sleep(2); XCUIDevice.shared.press(.home); sleep(2)
+        for _ in 0..<5 { if home.buttons["Week"].firstMatch.isHittable { return }; home.swipeLeft(); sleep(2) }
     }
     /// Adds the medium size of widget number `i` through the widget gallery.
     func add(_ i: Int) {
+        allow()
         home.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.80)).press(forDuration: 2.2); sleep(1)
-        let edit = home.buttons["Edit"]
+        let edit = home.buttons["Edit"].firstMatch
         if edit.waitForExistence(timeout: 5) { edit.tap(); sleep(1) }
         let addW = home.buttons["Add Widget"].firstMatch
         guard addW.waitForExistence(timeout: 5) else { shot("fail-add-\(i)"); return XCTFail("no Add Widget button") }
@@ -42,17 +86,20 @@ import XCTest
         let search = home.searchFields.firstMatch
         guard search.waitForExistence(timeout: 10) else { shot("fail-search-\(i)"); return XCTFail("no gallery search") }
         search.tap(); search.typeText("Desk Widgets"); sleep(3)
-        if i == 0 { shot("gallery-search") }
         let row = home.cells.matching(NSPredicate(format: "label CONTAINS 'Desk Widgets'")).firstMatch
         let alt = home.staticTexts.matching(NSPredicate(format: "label == 'Desk Widgets'")).firstMatch
-        if row.exists { row.tap() } else if alt.exists { alt.tap() } else { shot("fail-row-\(i)"); try? home.debugDescription.write(toFile: "/tmp/deskshots/tree-row.txt", atomically: true, encoding: .utf8); return XCTFail("widget not in gallery") }
+        if row.exists { row.tap() } else if alt.exists { alt.tap() } else { shot("fail-row-\(i)"); return XCTFail("widget not in gallery") }
         sleep(2)
-        for _ in 0..<(i * 3 + 1) { home.coordinate(withNormalizedOffset: .init(dx: 0.85, dy: 0.5)).press(forDuration: 0.05, thenDragTo: home.coordinate(withNormalizedOffset: .init(dx: 0.1, dy: 0.5))); usleep(500_000) }
+        for _ in 0..<(i * 3 + 1) {
+            home.coordinate(withNormalizedOffset: .init(dx: 0.8, dy: 0.6)).press(forDuration: 0.02, thenDragTo: home.coordinate(withNormalizedOffset: .init(dx: 0.15, dy: 0.6)), withVelocity: .fast, thenHoldForDuration: 0)
+            usleep(700_000)
+        }
         sleep(1); shot("gallery-\(i)")
         let ok = home.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).allElementsBoundByIndex.last { $0.isHittable }
         guard let ok else { shot("fail-ok-\(i)"); return XCTFail("no add button") }
         ok.tap(); sleep(2)
-        if home.buttons["Done"].exists { home.buttons["Done"].tap() } else { XCUIDevice.shared.press(.home) }
-        sleep(1)
+        allow()
+        if home.buttons["Done"].firstMatch.exists { home.buttons["Done"].firstMatch.tap() } else { XCUIDevice.shared.press(.home) }
+        sleep(1); allow()
     }
 }
