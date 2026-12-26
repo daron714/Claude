@@ -12,11 +12,23 @@ import XCTest
         XCTAssert(app.buttons["open-performance"].waitForExistence(timeout: 20)); sleep(5); shot("app-home")
         app.buttons["look-daylight"].tap(); sleep(1); shot("app-daylight")
         for k in ["performance", "battery", "weather", "stocks", "calendar"] {
-            app.open(URL(string: "deskwidgets://\(k)")!); sleep(3); shot("app-\(k)")
-            XCTAssert(app.navigationBars[k.capitalized].waitForExistence(timeout: 8), "link did not open \(k)")
+            openCard(k); sleep(2); shot("app-\(k)")
+            XCTAssert(app.navigationBars[k.capitalized].waitForExistence(timeout: 8), "\(k) did not open")
             app.swipeUp(); sleep(1); shot("app-\(k)-2")
         }
-        app.open(URL(string: "deskwidgets://weather")!); sleep(1); app.swipeUp()
+        openCard("performance")
+        let test = app.buttons["Test speed"].firstMatch
+        for _ in 0..<3 where !test.isHittable { app.swipeUp() }
+        test.tap(); sleep(25); shot("app-speed")
+        XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Mbps'")).firstMatch.exists, "no speed result")
+        openCard("stocks")
+        let add = app.textFields["stock-search"]
+        for _ in 0..<4 where !add.isHittable { app.swipeUp() }
+        add.tap(); add.typeText("NVDA")
+        let nv = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'NVDA'")).firstMatch
+        XCTAssert(nv.waitForExistence(timeout: 20), "stock search found nothing"); shot("app-stock-search")
+        if nv.exists { nv.tap(); sleep(5); app.swipeDown(); sleep(1); shot("app-stock-added") }
+        openCard("weather"); app.swipeUp()
         let f = app.textFields["city-search"]
         if f.waitForExistence(timeout: 5) {
             f.tap(); f.typeText("Austin")
@@ -35,12 +47,13 @@ import XCTest
     /// Taps real widgets, with the app closed and with it open, and checks which screen opens.
     func test3TapsOpenTheRightScreen() {
         findCalendar(); app.terminate(); sleep(2)
-        for (text, title) in [("May be delayed", "Stocks"), ("Feels", "Weather"), ("Lunch", "Event")] {
+        for (text, title) in [("May be delayed", "Stocks"), ("Feels", "Weather"), ("Lunch", "Event"), ("Design review", "Event")] {
             findCalendar()
             let t = home.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", text)).allElementsBoundByIndex.first { $0.isHittable }
             guard let t else { shot("fail-tap-\(title)"); XCTFail("\(text) not on screen"); continue }
             t.tap()
-            XCTAssert(app.navigationBars[title].waitForExistence(timeout: 20), "\(title) did not open"); sleep(2); shot("tap-\(title)")
+            XCTAssert(app.navigationBars[title].waitForExistence(timeout: 20), "\(title) did not open"); sleep(2); shot("tap-\(text)")
+            if text == "Design review" { XCTAssert(app.descendants(matching: .any)["join"].firstMatch.exists, "no Join button") }
         }
     }
     /// Taps the calendar widget's own buttons, then gives one widget its own look.
@@ -63,12 +76,14 @@ import XCTest
         sleep(2); shot("edit-2")
         let look = home.buttons.matching(NSPredicate(format: "label CONTAINS 'Phosphor'")).firstMatch
         if look.waitForExistence(timeout: 5) { look.tap() } else { home.staticTexts["Phosphor"].firstMatch.tap() }
-        sleep(2); XCUIDevice.shared.press(.home); sleep(4); findCalendar(); sleep(8); shot("own-look")
+        sleep(3); shot("edit-3")
+        home.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.95)).tap(); sleep(4); findCalendar(); sleep(12); shot("own-look")
+        XCTAssertLessThan(brightness(0.85, 0.25), 0.3, "calendar did not turn to Phosphor")
     }
     /// Switches the Home Screen to Clear, then to Tinted.
     func test5ClearAndTinted() {
         findCalendar()
-        for style in ["Clear", "Tinted"] {
+        for style in ProcessInfo.processInfo.isOperatingSystemAtLeast(.init(majorVersion: 26, minorVersion: 0, patchVersion: 0)) ? ["Clear", "Tinted"] : ["Tinted"] {
             home.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.80)).press(forDuration: 2.2); sleep(1)
             home.buttons["Edit"].firstMatch.tap(); sleep(1)
             let c = home.buttons["Customize"].firstMatch
@@ -78,14 +93,34 @@ import XCTest
             if b.waitForExistence(timeout: 5) { b.tap() } else { shot("fail-\(style)"); try? home.debugDescription.write(toFile: "/tmp/deskshots/tree-style.txt", atomically: true, encoding: .utf8) }
             sleep(2)
             home.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.2)).tap(); sleep(1)
-            findCalendar(); sleep(4); shot("style-\(style)"); home.swipeLeft(); sleep(4); shot("style-\(style)-2"); findCalendar()
+            sleep(6); findCalendar(); sleep(4); shot("style-\(style)"); XCTAssert(home.buttons["Week"].firstMatch.isHittable, "calendar not on screen in \(style)")
+            home.swipeLeft(); sleep(4); shot("style-\(style)-2"); findCalendar()
         }
     }
 
+    /// Opens a card from the app's main screen.
+    func openCard(_ k: String) {
+        app.terminate(); app.launch()
+        let b = app.buttons["open-\(k)"].firstMatch
+        XCTAssert(b.waitForExistence(timeout: 20))
+        for _ in 0..<4 where !b.isHittable { app.swipeUp() }
+        sleep(1); b.tap()
+    }
+    /// How light one spot of the screen is, from 0 to 1.
+    func brightness(_ x: Double, _ y: Double) -> Double {
+        guard let i = XCUIScreen.main.screenshot().image.cgImage, let c = i.cropping(to: CGRect(x: Double(i.width) * x, y: Double(i.height) * y, width: 6, height: 6)) else { return 1 }
+        var p = [UInt8](repeating: 0, count: 4)
+        let ctx = CGContext(data: &p, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        ctx?.draw(c, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return (Double(p[0]) + Double(p[1]) + Double(p[2])) / 765
+    }
     func allow() { let a = home.buttons["Allow"].firstMatch; if a.waitForExistence(timeout: 2) { a.tap(); sleep(1) } }
     func findCalendar() {
         XCUIDevice.shared.press(.home); sleep(2); XCUIDevice.shared.press(.home); sleep(2)
-        for _ in 0..<5 { if home.buttons["Week"].firstMatch.isHittable { return }; home.swipeLeft(); sleep(2) }
+        for _ in 0..<2 {
+            for _ in 0..<4 { if home.buttons["Week"].firstMatch.isHittable { return }; home.swipeLeft(); sleep(3) }
+            XCUIDevice.shared.press(.home); sleep(4)
+        }
     }
     /// Adds the medium size of widget number `i` through the widget gallery.
     func add(_ i: Int) {
